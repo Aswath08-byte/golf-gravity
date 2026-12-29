@@ -46,6 +46,9 @@ let restTimer = 0;
 let strokes = 0;
 let flips = 0;
 let directionFlashTimer = 0;
+let shrinkTimer = 0;
+let isShrinking = false;
+let previousGravity = "DOWN";
 let aimPoint = null;
 const trail = [];
 const physics = {
@@ -207,10 +210,16 @@ function drawCourse() {
   context.closePath();
   context.fill();
 
+  const shrinkScale = isShrinking ? Math.max(0, 1 - shrinkTimer / 0.9) : 1;
+  context.save();
+  context.translate(ball.x, ball.y);
+  context.scale(shrinkScale, shrinkScale);
+  context.translate(-ball.x, -ball.y);
   context.fillStyle = "#ffffff";
   context.beginPath();
   context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
   context.fill();
+  context.restore();
   context.strokeStyle = "#7d5cff";
   context.lineWidth = 3;
   context.stroke();
@@ -357,6 +366,8 @@ function update(delta) {
       ball.x += ball.vx * step;
       ball.y += ball.vy * step;
       collideWithCourse();
+      checkCup();
+      checkOutOfBounds();
     }
     trail.push({ x: ball.x, y: ball.y });
     if (trail.length > 28) trail.shift();
@@ -366,6 +377,16 @@ function update(delta) {
   }
   if (directionFlashTimer > 0) {
     directionFlashTimer -= delta;
+  }
+  if (isShrinking) {
+    shrinkTimer += delta / 1000;
+    if (shrinkTimer >= 0.9) {
+      isShrinking = false;
+      shrinkTimer = 0;
+      gameState = STATE.RESULT;
+      resultStars = strokes <= course.par ? 3 : strokes <= course.par + 1 ? 2 : 1;
+      resultTimer = 0;
+    }
   }
 
   function pointInPolygon(x, y, points) {
@@ -378,6 +399,35 @@ function update(delta) {
       const intersects = ((yi > y) !== (yj > y))
         && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
       if (intersects) inside = !inside;
+    }
+
+    function checkCup() {
+      if (isShrinking || gameState !== STATE.PLAY) return;
+      const distance = Math.hypot(ball.x - course.cup.x, ball.y - course.cup.y);
+      const speed = Math.hypot(ball.vx, ball.vy);
+      if (distance < course.cup.radius && speed < 450) {
+        isShrinking = true;
+        shrinkTimer = 0;
+        ball.vx = 0;
+        ball.vy = 0;
+      }
+    }
+
+    function checkOutOfBounds() {
+      if (gameState !== STATE.PLAY || isShrinking) return;
+      const outside = ball.x < -30 || ball.x > canvas.width + 30
+        || ball.y < -30 || ball.y > canvas.height + 30;
+      if (!outside) return;
+      strokes += 1;
+      ball.x = lastShotPosition.x;
+      ball.y = lastShotPosition.y;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.resting = true;
+      restTimer = 0;
+      gravity = previousGravity;
+      gravityDirection.textContent = gravity;
+      gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
     }
     return inside;
   }
@@ -527,12 +577,14 @@ function enterLevel(index) {
   ball.vy = 0;
   ball.resting = true;
   lastShotPosition = { x: ball.x, y: ball.y };
+  previousGravity = gravity;
   aimPoint = null;
   trail.length = 0;
   strokes = 0;
   flips = 0;
   directionFlashTimer = 0;
   restTimer = 0;
+  previousGravity = gravity;
   gameState = STATE.PLAY;
   accumulator = 0;
   drawCourse();
@@ -608,6 +660,7 @@ canvas.addEventListener("pointerup", () => {
     ball.resting = false;
     strokes += 1;
     lastShotPosition = { x: ball.x, y: ball.y };
+    previousGravity = gravity;
   }
   restTimer = 0;
   restTimer = 0;
