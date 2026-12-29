@@ -36,6 +36,8 @@ const finalResultActions = document.getElementById("finalResultActions");
 const themeToggle = document.getElementById("themeToggle");
 const themeText = document.getElementById("themeText");
 const FIXED_STEP = 1000 / 60;
+let audioContext = null;
+let muted = false;
 const STATE = Object.freeze({ MENU: "MENU", PLAY: "PLAY", RESULT: "RESULT" });
 const course = {
   name: "First Swing",
@@ -159,6 +161,73 @@ const ball = {
 };
 let lastShotPosition = { x: course.ball.x, y: course.ball.y };
 
+function ensureAudio() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioContext = new AudioContextClass();
+  }
+  if (audioContext.state === "suspended") audioContext.resume();
+  return audioContext;
+}
+
+function playTone(frequency, duration, type = "sine", volume = 0.12, slide = 0) {
+  if (muted) return;
+  const audio = ensureAudio();
+  if (!audio) return;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, audio.currentTime);
+  if (slide) oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, frequency + slide), audio.currentTime + duration);
+  gain.gain.setValueAtTime(volume, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+  oscillator.connect(gain);
+  gain.connect(audio.destination);
+  oscillator.start();
+  oscillator.stop(audio.currentTime + duration);
+}
+
+function playNoise(duration, volume = 0.08) {
+  if (muted) return;
+  const audio = ensureAudio();
+  if (!audio) return;
+  const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * duration), audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  const gain = audio.createGain();
+  source.buffer = buffer;
+  gain.gain.setValueAtTime(volume, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+  source.connect(gain);
+  gain.connect(audio.destination);
+  source.start();
+}
+
+function playSound(name) {
+  if (muted) return;
+  if (name === "shot") {
+    playNoise(0.09, 0.08);
+    playTone(120, 0.12, "sine", 0.08, 80);
+  } else if (name === "bounce") {
+    playTone(180, 0.07, "triangle", 0.07, -40);
+  } else if (name === "flip") {
+    playTone(260, 0.18, "sine", 0.08, 180);
+  } else if (name === "storm") {
+    playNoise(0.38, 0.11);
+    playTone(90, 0.45, "sawtooth", 0.08, -40);
+  } else if (name === "penalty") {
+    playTone(160, 0.28, "square", 0.07, -90);
+  } else if (name === "switch") {
+    playTone(440, 0.16, "square", 0.06, 180);
+    playTone(660, 0.16, "square", 0.05, 180);
+  } else if (name === "cup") {
+    playTone(520, 0.32, "sine", 0.08, 320);
+    playTone(780, 0.35, "sine", 0.06, 220);
+  }
+}
+
 function drawStar(x, y, radius, alpha) {
   context.save();
   context.globalAlpha = alpha;
@@ -175,6 +244,7 @@ function checkSwitch() {
     switchActivated = true;
     gateOpen = true;
     switchFlash = 280;
+    playSound("switch");
   }
 
 }
@@ -618,6 +688,7 @@ function showResult() {
   resultScreen.hidden = false;
   gameHud.hidden = true;
   gameState = STATE.RESULT;
+  playSound("cup");
 }
 
 function nextUnlockedLevel() {
@@ -685,6 +756,7 @@ function update(delta) {
     if (stormTimer >= 3000) {
       stormTimer = 0;
       flipGravity();
+      playSound("storm");
       shakeTimer = 220;
     }
   }
@@ -745,6 +817,7 @@ function update(delta) {
       || ball.y < -30 || ball.y > canvas.height + 30;
     if (!outside) return;
     strokes += 1;
+    playSound("penalty");
     strokeCount.textContent = strokes;
     ball.x = lastShotPosition.x;
     ball.y = lastShotPosition.y;
@@ -816,6 +889,7 @@ function update(delta) {
       const frictionAmount = Math.min(1, physics.friction * 0.016);
       ball.vx -= tangentVelocity * tangentX * frictionAmount;
       ball.vy -= tangentVelocity * tangentY * frictionAmount;
+      if (impactSpeed > 90) playSound("bounce");
     }
     return true;
   }
@@ -1137,6 +1211,7 @@ canvas.addEventListener("pointerup", () => {
     ball.vy = pullY * 7;
     ball.resting = false;
     strokes += 1;
+    playSound("shot");
     strokeCount.textContent = strokes;
     firstShotTip.hidden = true;
     lastShotPosition = { x: ball.x, y: ball.y };
@@ -1173,13 +1248,16 @@ document.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   const isGameplayKey = ["r", "l", "m", "enter", " "].includes(key);
   if (isGameplayKey) event.preventDefault();
+  if (key === "m" && !event.repeat) {
+    muted = !muted;
+    saveLocal("golfGravityMuted", muted);
+    ensureAudio();
+  }
   if (levelSelect.hidden === false && key === "enter") return;
   if (key === "r" && gameState === STATE.PLAY && !restartButton.disabled) {
     enterLevel(currentLevel);
   } else if (key === "l" && gameState === STATE.PLAY && !hudHolesButton.disabled) {
     openLevelSelect();
-  } else if (key === "m" && (gameState === STATE.PLAY || gameState === STATE.RESULT)) {
-    returnToMenu();
   } else if (key === "enter" && gameState === STATE.MENU) {
     enterLevel(0);
   } else if (key === "enter" && gameState === STATE.RESULT) {
@@ -1208,6 +1286,7 @@ function flipGravity() {
   gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
   directionFlashTimer = 280;
   flips += 1;
+  playSound("flip");
   if (firstShotTip && !firstShotTip.hidden) firstShotTip.hidden = true;
   restTimer = 0;
   ball.resting = false;
@@ -1234,6 +1313,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 setTheme("dark");
+muted = loadLocal("golfGravityMuted", false);
 const stormRouteTest = testStormRoute();
 if (!stormRouteTest.solvable) {
   throw new Error("Gravity Storm route test failed");
