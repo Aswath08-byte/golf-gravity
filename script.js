@@ -21,6 +21,7 @@ const firstShotTip = document.getElementById("firstShotTip");
 const stormMeter = document.getElementById("stormMeter");
 const stormMeterFill = document.getElementById("stormMeterFill");
 const resultScreen = document.getElementById("resultScreen");
+const resultEyebrow = document.getElementById("resultEyebrow");
 const resultTitle = document.getElementById("resultTitle");
 const resultLabel = document.getElementById("resultLabel");
 const resultStarsElement = document.getElementById("resultStars");
@@ -29,6 +30,9 @@ const resultStrokes = document.getElementById("resultStrokes");
 const resultTime = document.getElementById("resultTime");
 const resultFlips = document.getElementById("resultFlips");
 const recordScore = document.getElementById("recordScore");
+const resultCompletionRings = document.getElementById("resultCompletionRings");
+const normalResultActions = document.getElementById("normalResultActions");
+const finalResultActions = document.getElementById("finalResultActions");
 const themeToggle = document.getElementById("themeToggle");
 const themeText = document.getElementById("themeText");
 const FIXED_STEP = 1000 / 60;
@@ -542,17 +546,41 @@ function showResult() {
     unlockedLevels = Math.max(unlockedLevels, 3);
     saveLocal("golfGravityUnlockedLevels", unlockedLevels);
   }
-  resultTitle.textContent = levels[currentLevel].name;
-  resultLabel.textContent = label;
+  const finalHole = currentLevel === levels.length - 1;
+  resultTitle.textContent = finalHole ? "Gravity Restored" : levels[currentLevel].name;
+  resultLabel.textContent = finalHole ? "Station Gravity Restored" : label;
+  resultEyebrow.textContent = finalHole ? "STATION RESTORED" : "HOLE COMPLETE";
   resultStarsElement.textContent = "★".repeat(stars);
   finalScore.textContent = finalScoreValue;
   resultStrokes.textContent = strokes;
   resultTime.textContent = formatTime(elapsedSeconds);
   resultFlips.textContent = flips;
   recordScore.textContent = Math.max(previousRecord, finalScoreValue);
+  Array.from(resultCompletionRings.children).forEach((ring, index) => {
+    ring.classList.toggle("complete", finalHole || index <= currentLevel);
+  });
+  normalResultActions.hidden = finalHole;
+  finalResultActions.hidden = !finalHole;
   resultScreen.hidden = false;
   gameHud.hidden = true;
   gameState = STATE.RESULT;
+}
+
+function nextUnlockedLevel() {
+  for (let index = currentLevel + 1; index < levels.length; index += 1) {
+    if (levels[index].unlocked) return index;
+  }
+  return currentLevel;
+}
+
+function returnToMenu() {
+  gameState = STATE.MENU;
+  titleScreen.hidden = false;
+  gameHud.hidden = true;
+  resultScreen.hidden = true;
+  levelSelect.hidden = true;
+  drawTitleScreen();
+  canvas.focus({ preventScroll: true });
 }
 
 function drawResult() {
@@ -941,9 +969,10 @@ document.getElementById("resultHolesButton").addEventListener("click", () => {
 document.getElementById("restartButton").addEventListener("click", () => enterLevel(currentLevel));
 document.getElementById("retryButton").addEventListener("click", () => enterLevel(currentLevel));
 document.getElementById("nextButton").addEventListener("click", () => {
-  const nextLevel = currentLevel === levels.length - 1 ? 0 : currentLevel + 1;
-  enterLevel(nextLevel);
+  enterLevel(nextUnlockedLevel());
 });
+document.getElementById("finalReplayButton").addEventListener("click", () => enterLevel(4));
+document.getElementById("finalMenuButton").addEventListener("click", returnToMenu);
 document.getElementById("resultHolesButton").addEventListener("click", () => {
   resultScreen.hidden = true;
   openLevelSelect();
@@ -1096,17 +1125,15 @@ document.addEventListener("keydown", (event) => {
   } else if (key === "l" && gameState === STATE.PLAY && !hudHolesButton.disabled) {
     openLevelSelect();
   } else if (key === "m" && (gameState === STATE.PLAY || gameState === STATE.RESULT)) {
-    gameState = STATE.MENU;
-    titleScreen.hidden = false;
-    gameHud.hidden = true;
-    resultScreen.hidden = true;
-    levelSelect.hidden = true;
-    drawTitleScreen();
+    returnToMenu();
   } else if (key === "enter" && gameState === STATE.MENU) {
     enterLevel(0);
   } else if (key === "enter" && gameState === STATE.RESULT) {
-    const nextLevel = currentLevel === levels.length - 1 ? 0 : currentLevel + 1;
-    enterLevel(nextLevel);
+    if (currentLevel === levels.length - 1) {
+      enterLevel(4);
+    } else {
+      enterLevel(nextUnlockedLevel());
+    }
   }
 });
 document.addEventListener("keydown", (event) => {

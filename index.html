@@ -115,10 +115,13 @@
 
     <section class="result-screen" id="resultScreen" aria-labelledby="resultTitle" hidden>
       <div class="result-panel">
-        <p class="eyebrow">HOLE COMPLETE</p>
+        <p class="eyebrow" id="resultEyebrow">HOLE COMPLETE</p>
         <h2 id="resultTitle">First Swing</h2>
         <p class="result-label" id="resultLabel">Birdie</p>
         <div class="result-stars" id="resultStars" aria-label="Stars earned">★★★</div>
+        <div class="result-completion-rings" id="resultCompletionRings" aria-label="Five-hole completion">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+        </div>
         <div class="result-grid">
           <div><span>FINAL SCORE</span><strong id="finalScore">1000</strong></div>
           <div><span>STROKES</span><strong id="resultStrokes">0</strong></div>
@@ -126,10 +129,14 @@
           <div><span>FLIPS</span><strong id="resultFlips">0</strong></div>
           <div><span>RECORD</span><strong id="recordScore">—</strong></div>
         </div>
-        <div class="result-actions">
+        <div class="result-actions" id="normalResultActions">
           <button class="button button-secondary" id="retryButton" type="button">Retry</button>
           <button class="button button-primary" id="nextButton" type="button">Next</button>
           <button class="button button-secondary" id="resultHolesButton" type="button">Holes</button>
+        </div>
+        <div class="result-actions" id="finalResultActions" hidden>
+          <button class="button button-primary" id="finalReplayButton" type="button">Replay</button>
+          <button class="button button-secondary" id="finalMenuButton" type="button">Menu</button>
         </div>
       </div>
     </section>

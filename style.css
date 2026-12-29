@@ -540,6 +540,33 @@ h1 {
   text-shadow: 0 0 16px rgba(255, 207, 85, 0.55);
 }
 
+.result-completion-rings {
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 0.8vw, 10px);
+  margin: -8px 0 clamp(14px, 2vw, 22px);
+}
+
+.result-completion-rings span {
+  width: clamp(24px, 2.8vw, 36px);
+  height: clamp(24px, 2.8vw, 36px);
+  display: grid;
+  place-items: center;
+  color: #a8a0c4;
+  background: rgba(20, 15, 48, 0.86);
+  border: 2px solid #554c72;
+  border-radius: 50%;
+  font-family: "Orbitron", Arial, sans-serif;
+  font-size: clamp(8px, 0.85vw, 11px);
+}
+
+.result-completion-rings span.complete {
+  color: #090b20;
+  background: #65a9db;
+  border-color: #b5ddf5;
+  box-shadow: 0 0 12px rgba(101, 169, 219, 0.45);
+}
+
 .result-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
