@@ -5,6 +5,7 @@ const context = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 const titleScreen = document.getElementById("titleScreen");
 const levelSelect = document.getElementById("levelSelect");
+const howToPlay = document.getElementById("howToPlay");
 const levelGrid = document.getElementById("levelGrid");
 const gameHud = document.getElementById("gameHud");
 const holeName = document.getElementById("holeName");
@@ -144,6 +145,12 @@ function setTheme(theme) {
 
 document.getElementById("startButton").addEventListener("click", () => enterLevel(0));
 document.getElementById("holesButton").addEventListener("click", openLevelSelect);
+document.getElementById("howButton").addEventListener("click", () => {
+  howToPlay.hidden = false;
+});
+document.getElementById("closeHowButton").addEventListener("click", () => {
+  howToPlay.hidden = true;
+});
 document.getElementById("closeLevelsButton").addEventListener("click", () => {
   levelSelect.hidden = true;
 });
