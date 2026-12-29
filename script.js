@@ -96,11 +96,11 @@ const theVaultCourse = {
 };
 
 const levels = [
-  { name: "First Swing", unlocked: true },
-  { name: "Looking Up", unlocked: false },
-  { name: "The Wall", unlocked: false },
-  { name: "The Vault", unlocked: false },
-  { name: "Gravity Storm", unlocked: false }
+  { name: "First Swing", unlocked: true, par: 2, hint: "Use a small bump to reach the floor cup." },
+  { name: "Looking Up", unlocked: false, par: 2, hint: "Flip up and aim for the ceiling cup." },
+  { name: "The Wall", unlocked: false, par: 3, hint: "Take the clear ceiling route over the wall." },
+  { name: "The Vault", unlocked: false, par: 4, hint: "Touch the ceiling switch to open the gate." },
+  { name: "Gravity Storm", unlocked: false, par: 3, hint: "Plan around automatic gravity flips." }
 ];
 
 let currentLevel = 0;
@@ -125,6 +125,7 @@ let elapsedSeconds = 0;
 let finalScoreValue = 0;
 let records = {};
 let unlockedLevels = 1;
+let selectedLevelIndex = 0;
 let shrinkTimer = 0;
 let isShrinking = false;
 let previousGravity = "DOWN";
@@ -774,10 +775,31 @@ function renderLevelGrid() {
     button.className = "level-card";
     button.type = "button";
     button.disabled = !level.unlocked;
-    button.innerHTML = `<strong>${index + 1}</strong><span>${level.unlocked ? level.name : "LOCKED"}</span>`;
-    button.addEventListener("click", () => enterLevel(index));
+    const record = records[String(index)] || 0;
+    const stars = record > 0 ? (record >= 900 ? 3 : record >= 650 ? 2 : 1) : 0;
+    button.innerHTML = `<strong class="card-hole">${index + 1}</strong><span class="card-name">${level.name}</span><span class="card-hint">${level.hint}</span><span class="card-stats">PAR ${level.par} · ${"★".repeat(stars)}${"☆".repeat(3 - stars)} · BEST ${record || "—"}</span>`;
+    button.classList.toggle("selected", index === selectedLevelIndex);
+    button.addEventListener("click", () => {
+      if (level.unlocked) enterLevel(index);
+    });
+    button.addEventListener("focus", () => {
+      selectedLevelIndex = index;
+      updateSelectedCard();
+    });
     levelGrid.appendChild(button);
   });
+}
+
+function updateSelectedCard() {
+  Array.from(levelGrid.children).forEach((card, index) => {
+    card.classList.toggle("selected", index === selectedLevelIndex);
+  });
+}
+
+function selectLevel(index) {
+  selectedLevelIndex = Math.max(0, Math.min(levels.length - 1, index));
+  updateSelectedCard();
+  levelGrid.children[selectedLevelIndex]?.focus();
 }
 
 function enterLevel(index) {
@@ -837,8 +859,10 @@ function enterLevel(index) {
 }
 
 function openLevelSelect() {
+  selectedLevelIndex = Math.max(0, levels.findIndex((level) => level.unlocked));
   renderLevelGrid();
   levelSelect.hidden = false;
+  requestAnimationFrame(() => levelGrid.children[selectedLevelIndex]?.focus());
 }
 
 function setTheme(theme) {
@@ -1031,6 +1055,22 @@ function flipGravity() {
 }
 themeToggle.addEventListener("click", () => {
   setTheme(gameShell.dataset.theme === "dark" ? "light" : "dark");
+});
+document.addEventListener("keydown", (event) => {
+  if (levelSelect.hidden) return;
+  if (/^[1-5]$/.test(event.key)) {
+    event.preventDefault();
+    selectLevel(Number(event.key) - 1);
+  } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    event.preventDefault();
+    selectLevel(selectedLevelIndex + 1);
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    event.preventDefault();
+    selectLevel(selectedLevelIndex - 1);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    if (levels[selectedLevelIndex].unlocked) enterLevel(selectedLevelIndex);
+  }
 });
 
 setTheme("dark");
