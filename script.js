@@ -140,6 +140,9 @@ let shrinkTimer = 0;
 let isShrinking = false;
 let previousGravity = "DOWN";
 let aimPoint = null;
+let reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const particles = [];
+const floatingMessages = [];
 const trail = [];
 const physics = {
   gravity: 900,
@@ -228,6 +231,59 @@ function playSound(name) {
   }
 }
 
+  function addParticles(x, y, color, count = 10) {
+    if (reducedMotion) return;
+    for (let index = 0; index < count; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 100;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.55 + Math.random() * 0.35,
+        color
+      });
+    }
+  }
+
+  function addFloatingMessage(text, color = "#ffe45e") {
+    floatingMessages.push({ text, color, life: 1.2, x: canvas.width / 2, y: 230 });
+  }
+
+  function drawEffects(delta) {
+    context.save();
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const particle = particles[index];
+      particle.life -= delta / 1000;
+      if (particle.life <= 0) {
+        particles.splice(index, 1);
+        continue;
+      }
+      particle.x += particle.vx * delta / 1000;
+      particle.y += particle.vy * delta / 1000;
+      context.globalAlpha = Math.min(1, particle.life * 2);
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(particle.x, particle.y, 3, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.textAlign = "center";
+    context.font = "700 22px Orbitron, Arial, sans-serif";
+    for (let index = floatingMessages.length - 1; index >= 0; index -= 1) {
+      const message = floatingMessages[index];
+      message.life -= delta / 1000;
+      if (message.life <= 0) {
+        floatingMessages.splice(index, 1);
+        continue;
+      }
+      message.y -= reducedMotion ? 0 : delta / 1000 * 30;
+      context.globalAlpha = Math.min(1, message.life * 2);
+      context.fillStyle = message.color;
+      context.fillText(message.text, message.x, message.y);
+    }
+    context.restore();
+  }
+
 function drawStar(x, y, radius, alpha) {
   context.save();
   context.globalAlpha = alpha;
@@ -245,6 +301,8 @@ function checkSwitch() {
     gateOpen = true;
     switchFlash = 280;
     playSound("switch");
+    addParticles(ball.x, ball.y, "#ffcf55", 18);
+    addFloatingMessage("GATE OPEN", "#ffcf55");
   }
 
 }
@@ -689,6 +747,8 @@ function showResult() {
   gameHud.hidden = true;
   gameState = STATE.RESULT;
   playSound("cup");
+  addParticles(course.cup.x, course.cup.y, "#ffcf55", 26);
+  addFloatingMessage(finalHole ? "GRAVITY RESTORED" : "HOLE COMPLETE", "#ffcf55");
 }
 
 function nextUnlockedLevel() {
@@ -782,6 +842,7 @@ function update(delta) {
       shrinkTimer = 0;
       showResult();
     }
+    drawEffects(delta);
   }
 
   function pointInPolygon(x, y, points) {
@@ -818,6 +879,8 @@ function update(delta) {
     if (!outside) return;
     strokes += 1;
     playSound("penalty");
+    addParticles(ball.x, ball.y, "#ff6f61", 14);
+    addFloatingMessage("OUT OF BOUNDS +1", "#ff6f61");
     strokeCount.textContent = strokes;
     ball.x = lastShotPosition.x;
     ball.y = lastShotPosition.y;
@@ -932,6 +995,7 @@ function render() {
     drawReadyArrow();
     drawDirectionFlash();
     drawStormWarning();
+    drawEffects(0);
   } else if (gameState === STATE.RESULT) {
     drawCourse();
     drawResult();
@@ -1212,6 +1276,7 @@ canvas.addEventListener("pointerup", () => {
     ball.resting = false;
     strokes += 1;
     playSound("shot");
+    addParticles(ball.x, ball.y, "#ffe45e", 8);
     strokeCount.textContent = strokes;
     firstShotTip.hidden = true;
     lastShotPosition = { x: ball.x, y: ball.y };
@@ -1287,6 +1352,8 @@ function flipGravity() {
   directionFlashTimer = 280;
   flips += 1;
   playSound("flip");
+  addParticles(ball.x, ball.y, gravity === "DOWN" ? "#63a66f" : "#8a72ff", 12);
+  addFloatingMessage(gravity, gravity === "DOWN" ? "#63a66f" : "#8a72ff");
   if (firstShotTip && !firstShotTip.hidden) firstShotTip.hidden = true;
   restTimer = 0;
   ball.resting = false;

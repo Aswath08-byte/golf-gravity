@@ -3,18 +3,37 @@
 A five-hole 2D gravity-puzzle golf game for the browser, built with HTML, CSS,
 vanilla JavaScript, and Canvas.
 
-## Project setup
+## Run
 
-Open `index.html` in a modern browser. The page initializes a responsive
-1280 × 720 Canvas and draws the Golf Gravity title screen.
+Open `index.html` in a modern browser, or serve the folder with any static
+web server. No build step or external game files are required.
 
-The project currently contains the setup scaffold only. Gameplay, level
-selection, progression, saving, and the five level designs will be added in
-later development phases.
+## Controls
+
+- Drag backward from the resting ball and release to shoot
+- Space, right-click, or Flip: reverse gravity
+- R: restart current hole
+- L: open holes
+- M: mute/unmute
+- Enter: start/continue
+- 1–5: select a hole from the hole map
+- Arrow keys: navigate hole cards
+
+## Holes
+
+| Hole | Name | Par |
+|---|---|---:|
+| 1 | First Swing | 2 |
+| 2 | Looking Up | 2 |
+| 3 | The Wall | 3 |
+| 4 | The Vault | 4 |
+| 5 | Gravity Storm | 3 |
+
+Later holes unlock sequentially after completing the previous hole.
 
 ## Files
 
 - `index.html` — page structure and Canvas
 - `style.css` — responsive layout and navy/violet station theme
-- `script.js` — Canvas initialization and title-screen drawing
+- `script.js` — fixed-loop game, five courses, physics, UI, progression, audio, and effects
 - `README.md` — project notes

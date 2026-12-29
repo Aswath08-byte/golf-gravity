@@ -11,7 +11,8 @@
 </head>
 <body>
   <main class="game-shell" aria-label="Golf Gravity game" data-theme="dark">
-    <canvas id="gameCanvas" width="1280" height="720" tabindex="0" aria-label="Golf Gravity canvas"></canvas>
+    <canvas id="gameCanvas" width="1280" height="720" tabindex="0" role="application" aria-label="Golf Gravity game canvas. Use drag or touch to shoot, Space or right-click to flip gravity, R to restart, L for holes, M to mute, and Enter to start or continue." aria-describedby="canvasInstructions"></canvas>
+    <p id="canvasInstructions" hidden>Drag backward from the resting ball and release to shoot. Use Space, right-click, or Flip to reverse gravity.</p>
 
     <section class="title-screen" id="titleScreen" aria-labelledby="gameTitle">
       <div class="station-mark" aria-hidden="true">
