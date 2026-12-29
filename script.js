@@ -44,6 +44,8 @@ let resultTimer = 0;
 let resultStars = 0;
 let restTimer = 0;
 let strokes = 0;
+let aimPoint = null;
+const trail = [];
 const physics = {
   gravity: 900,
   speedCap: 1300,
@@ -216,6 +218,103 @@ function drawCourse() {
   context.fill();
 }
 
+function drawTrajectoryPreview() {
+  if (!aimPoint || !ball.resting) return;
+  const pullX = ball.x - aimPoint.x;
+  const pullY = ball.y - aimPoint.y;
+  const distance = Math.hypot(pullX, pullY);
+  const scale = distance > 170 ? 170 / distance : 1;
+  const vx = pullX * scale * 7;
+  const vy = pullY * scale * 7;
+  const speed = Math.hypot(vx, vy);
+  if (speed < 60) return;
+
+  let previewX = ball.x;
+  let previewY = ball.y;
+  let previewVx = vx;
+  let previewVy = vy;
+  const previewBall = { x: previewX, y: previewY, vx: previewVx, vy: previewVy, radius: ball.radius, resting: false };
+  const previewStep = (FIXED_STEP / 1000) / physics.substeps;
+
+  context.save();
+  context.strokeStyle = "#ffe45e";
+  context.lineWidth = 3;
+  context.setLineDash([7, 8]);
+  context.beginPath();
+  context.moveTo(ball.x, ball.y);
+  for (let frameIndex = 0; frameIndex < 120; frameIndex += 1) {
+    for (let substep = 0; substep < physics.substeps; substep += 1) {
+      previewBall.vy += (gravity === "DOWN" ? physics.gravity : -physics.gravity) * previewStep;
+      previewBall.x += previewBall.vx * previewStep;
+      previewBall.y += previewBall.vy * previewStep;
+      const savedBall = { ...ball };
+      const savedRestTimer = restTimer;
+      Object.assign(ball, previewBall);
+      collideWithCourse();
+      Object.assign(previewBall, ball);
+      Object.assign(ball, savedBall);
+      restTimer = savedRestTimer;
+    }
+    context.lineTo(previewBall.x, previewBall.y);
+  }
+  context.stroke();
+  context.restore();
+}
+
+function drawAimingFeedback() {
+  if (!aimPoint || !ball.resting) return;
+  const dx = ball.x - aimPoint.x;
+  const dy = ball.y - aimPoint.y;
+  const distance = Math.hypot(dx, dy);
+  const pullScale = distance > 170 ? 170 / distance : 1;
+  const pullDistance = Math.min(170, distance);
+  const power = Math.min(1, pullDistance / 170);
+  const color = power > 0.85 ? "#ff6f61" : "#ffe45e";
+
+  context.save();
+  context.strokeStyle = "#ffe45e";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(ball.x, ball.y);
+  context.lineTo(ball.x - dx * pullScale, ball.y - dy * pullScale);
+  context.stroke();
+
+  context.fillStyle = "rgba(9, 11, 32, 0.82)";
+  context.fillRect(48, 665, 220, 18);
+  context.fillStyle = color;
+  context.fillRect(48, 665, 220 * power, 18);
+  context.strokeStyle = "#b9acff";
+  context.lineWidth = 2;
+  context.strokeRect(48, 665, 220, 18);
+  context.restore();
+}
+
+function drawTrail() {
+  context.save();
+  trail.forEach((point, index) => {
+    context.globalAlpha = (index + 1) / trail.length * 0.42;
+    context.fillStyle = "#b9acff";
+    context.beginPath();
+    context.arc(point.x, point.y, 2 + (index / trail.length) * 4, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.restore();
+}
+
+function drawReadyArrow() {
+  if (!ball.resting || gameState !== STATE.PLAY) return;
+  const bounce = Math.sin(performance.now() / 180) * 7;
+  context.save();
+  context.fillStyle = "#ffe45e";
+  context.beginPath();
+  context.moveTo(ball.x, ball.y - ball.radius - 24 + bounce);
+  context.lineTo(ball.x - 8, ball.y - ball.radius - 38 + bounce);
+  context.lineTo(ball.x + 8, ball.y - ball.radius - 38 + bounce);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
 function drawResult() {
   context.save();
   context.fillStyle = "rgba(4, 6, 20, 0.88)";
@@ -247,6 +346,8 @@ function update(delta) {
       ball.y += ball.vy * step;
       collideWithCourse();
     }
+    trail.push({ x: ball.x, y: ball.y });
+    if (trail.length > 28) trail.shift();
   }
   if (gameState === STATE.RESULT) {
     resultTimer += delta;
@@ -361,6 +462,10 @@ function render() {
     drawTitleScreen();
   } else if (gameState === STATE.PLAY) {
     drawCourse();
+    drawTrail();
+    drawTrajectoryPreview();
+    drawAimingFeedback();
+    drawReadyArrow();
   } else if (gameState === STATE.RESULT) {
     drawCourse();
     drawResult();
@@ -406,6 +511,8 @@ function enterLevel(index) {
   ball.vy = 0;
   ball.resting = true;
   lastShotPosition = { x: ball.x, y: ball.y };
+  aimPoint = null;
+  trail.length = 0;
   strokes = 0;
   restTimer = 0;
   gameState = STATE.PLAY;
@@ -453,6 +560,7 @@ document.getElementById("gameCanvas").addEventListener("pointerdown", (event) =>
   const distance = Math.hypot(pointerX - ball.x, pointerY - ball.y);
   if (distance <= ball.radius + 18) {
     canvas.dataset.dragging = "true";
+    aimPoint = { x: pointerX, y: pointerY };
     canvas.setPointerCapture(event.pointerId);
   }
 });
@@ -463,6 +571,7 @@ canvas.addEventListener("pointermove", (event) => {
   const scaleY = canvas.height / rect.height;
   const pointerX = (event.clientX - rect.left) * scaleX;
   const pointerY = (event.clientY - rect.top) * scaleY;
+  aimPoint = { x: pointerX, y: pointerY };
   const dx = ball.x - pointerX;
   const dy = ball.y - pointerY;
   const distance = Math.hypot(dx, dy);
@@ -488,6 +597,7 @@ canvas.addEventListener("pointerup", () => {
   delete canvas.dataset.dragging;
   delete canvas.dataset.pullX;
   delete canvas.dataset.pullY;
+  aimPoint = null;
 });
 canvas.addEventListener("pointercancel", cancelAim);
 window.addEventListener("blur", cancelAim);
@@ -499,6 +609,7 @@ function cancelAim() {
   delete canvas.dataset.dragging;
   delete canvas.dataset.pullX;
   delete canvas.dataset.pullY;
+  aimPoint = null;
 }
 document.addEventListener("keydown", (event) => {
   if (event.code === "Space" && gameState === STATE.PLAY) {
