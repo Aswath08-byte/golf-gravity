@@ -65,6 +65,20 @@ const theWallCourse = {
   bump: [],
   wall: [[580, 650], [650, 650], [650, 240], [580, 240]]
 };
+const theVaultCourse = {
+  name: "The Vault",
+  par: 4,
+  ball: { x: 170, y: 640, radius: 10 },
+  cup: { x: 1110, y: 634, radius: 20 },
+  flag: { x: 1110, baseY: 634, height: 90 },
+  floor: [[0, 650], [1280, 650], [1280, 720], [0, 720]],
+  ceiling: [[0, 70], [1280, 70], [1280, 0], [0, 0]],
+  leftWall: [[0, 70], [28, 70], [28, 650], [0, 650]],
+  rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
+  bump: [],
+  switch: { x: 640, y: 82, radius: 24 },
+  gate: [[840, 650], [900, 650], [900, 430], [840, 430]]
+};
 
 const levels = [
   { name: "First Swing", unlocked: true },
@@ -76,6 +90,9 @@ const levels = [
 
 let currentLevel = 0;
 let activeCourse = course;
+let switchActivated = false;
+let gateOpen = false;
+let switchFlash = 0;
 let gravity = "DOWN";
 let gameState = STATE.MENU;
 let accumulator = 0;
@@ -123,6 +140,16 @@ function drawStar(x, y, radius, alpha) {
   context.arc(x, y, radius, 0, Math.PI * 2);
   context.fill();
   context.restore();
+}
+
+function checkSwitch() {
+  if (!activeCourse.switch || switchActivated || gameState !== STATE.PLAY) return;
+  const distance = Math.hypot(ball.x - activeCourse.switch.x, ball.y - activeCourse.switch.y);
+  if (distance < ball.radius + activeCourse.switch.radius) {
+    switchActivated = true;
+    gateOpen = true;
+    switchFlash = 280;
+  }
 }
 
 function drawTitleScreen() {
@@ -231,14 +258,40 @@ function drawCourse() {
   });
   context.globalAlpha = 1;
 
-  const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : "#31285f";
-  const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : "#7561bb";
+  const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : currentLevel === 3 ? "#6b351c" : "#31285f";
+  const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : currentLevel === 3 ? "#ff9b45" : "#7561bb";
   drawPolygon(activeCourse.ceiling, courseColor, courseEdge);
   drawPolygon(activeCourse.leftWall, courseColor, courseEdge);
   drawPolygon(activeCourse.rightWall, courseColor, courseEdge);
   drawPolygon(activeCourse.floor, courseColor, courseEdge);
   if (activeCourse.bump.length) drawPolygon(activeCourse.bump, "#4d3e85", "#9180db");
   if (activeCourse.wall) drawPolygon(activeCourse.wall, "#235a62", "#55d8df");
+  if (activeCourse.switch) {
+    context.save();
+    context.fillStyle = switchActivated ? "#ffcf55" : "#ff9b45";
+    context.shadowColor = switchActivated ? "#ffcf55" : "#ff6f61";
+    context.shadowBlur = switchActivated ? 22 : 10;
+    context.beginPath();
+    context.arc(activeCourse.switch.x, activeCourse.switch.y, activeCourse.switch.radius, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#ffffff";
+    context.lineWidth = 3;
+    context.stroke();
+    context.restore();
+  }
+  if (activeCourse.gate && !gateOpen) {
+    drawPolygon(activeCourse.gate, "#8a3d22", "#ff9b45");
+    context.save();
+    context.strokeStyle = "#ffcf55";
+    context.lineWidth = 8;
+    for (let y = 445; y < 650; y += 42) {
+      context.beginPath();
+      context.moveTo(835, y);
+      context.lineTo(905, y + 28);
+      context.stroke();
+    }
+    context.restore();
+  }
 
   context.fillStyle = "#090b20";
   context.beginPath();
@@ -420,6 +473,10 @@ function showResult() {
     levels[1].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 2);
     localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+  } else if (currentLevel === 2 && !levels[3].unlocked) {
+    levels[3].unlocked = true;
+    unlockedLevels = Math.max(unlockedLevels, 4);
+    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
   } else if (currentLevel === 1 && !levels[2].unlocked) {
     levels[2].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 3);
@@ -472,6 +529,7 @@ function update(delta) {
       collideWithCourse();
       checkCup();
       checkOutOfBounds();
+      checkSwitch();
     }
     trail.push({ x: ball.x, y: ball.y });
     if (trail.length > 28) trail.shift();
@@ -482,6 +540,7 @@ function update(delta) {
   if (directionFlashTimer > 0) {
     directionFlashTimer -= delta;
   }
+  if (switchFlash > 0) switchFlash -= delta;
   if (isShrinking) {
     shrinkTimer += delta / 1000;
     if (shrinkTimer >= 0.9) {
@@ -600,7 +659,7 @@ function update(delta) {
   }
 
   function collideWithCourse() {
-    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump, activeCourse.wall].filter((polygon) => polygon && polygon.length);
+    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump, activeCourse.wall, gateOpen ? null : activeCourse.gate].filter((polygon) => polygon && polygon.length);
     polygons.forEach(resolvePolygonCollision);
     let bumpSurfaceY = null;
     if (ball.x >= 360 && ball.x <= 430) {
@@ -670,7 +729,7 @@ function renderLevelGrid() {
 
 function enterLevel(index) {
   currentLevel = index;
-  activeCourse = index === 0 ? course : index === 1 ? lookingUpCourse : theWallCourse;
+  activeCourse = index === 0 ? course : index === 1 ? lookingUpCourse : index === 2 ? theWallCourse : theVaultCourse;
   titleScreen.hidden = true;
   levelSelect.hidden = true;
   gameHud.hidden = false;
@@ -678,6 +737,9 @@ function enterLevel(index) {
   parCount.textContent = activeCourse.par;
   strokeCount.textContent = "0";
   firstShotTip.hidden = index > 2;
+  switchActivated = false;
+  gateOpen = false;
+  switchFlash = 0;
   Array.from(completionRings.children).forEach((ring, ringIndex) => {
     ring.classList.toggle("active", ringIndex === index);
     ring.classList.toggle("complete", ringIndex < index);
@@ -706,6 +768,8 @@ function enterLevel(index) {
     ? "<strong>LOOKING UP</strong><span>Flip gravity to rise. The ceiling cup is on the right.</span>"
     : index === 2
       ? "<strong>THE WALL</strong><span>Flip up, travel along the clear ceiling route, then drop beyond the wall.</span>"
+      : index === 3
+        ? "<strong>THE VAULT</strong><span>Flip up, touch the ceiling switch, then enter the floor cup beyond the open gate.</span>"
       : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
   resultScreen.hidden = true;
   accumulator = 0;
