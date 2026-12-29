@@ -4,11 +4,60 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Golf Gravity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-shell" aria-label="Golf Gravity game">
+  <main class="game-shell" aria-label="Golf Gravity game" data-theme="dark">
     <canvas id="gameCanvas" width="1280" height="720" aria-label="Golf Gravity canvas"></canvas>
+
+    <section class="title-screen" id="titleScreen" aria-labelledby="gameTitle">
+      <div class="station-mark" aria-hidden="true">
+        <span class="station-ring"></span>
+        <span class="station-core"></span>
+      </div>
+      <p class="eyebrow">ORBITAL GOLF PUZZLE</p>
+      <h1 id="gameTitle">Golf gravity</h1>
+      <p class="subtitle">Five holes in orbit.<br>One broken gravity generator.<br>Flip the world to sink the ball.</p>
+      <div class="title-actions">
+        <button class="button button-primary" id="startButton" type="button">Start</button>
+        <button class="button button-secondary" id="holesButton" type="button">Holes</button>
+      </div>
+    </section>
+
+    <section class="level-select" id="levelSelect" aria-labelledby="levelSelectTitle" hidden>
+      <div class="panel">
+        <p class="eyebrow">STATION MAP</p>
+        <h2 id="levelSelectTitle">Select a hole</h2>
+        <div class="level-grid" id="levelGrid"></div>
+        <button class="button button-secondary" id="closeLevelsButton" type="button">Back</button>
+      </div>
+    </section>
+
+    <section class="game-hud" id="gameHud" hidden aria-label="Game controls">
+      <div class="hud-top">
+        <div>
+          <span class="hud-label">CURRENT HOLE</span>
+          <strong id="holeName">First Swing</strong>
+        </div>
+        <div class="gravity-readout">
+          <span class="hud-label">GRAVITY</span>
+          <strong id="gravityDirection">DOWN</strong>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-button" id="restartButton" type="button" aria-label="Restart hole">Restart</button>
+        <button class="icon-button gravity-button" id="flipButton" type="button" aria-label="Flip gravity">Flip</button>
+        <button class="icon-button" id="hudHolesButton" type="button" aria-label="Open holes">Holes</button>
+      </div>
+    </section>
+
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme">
+      <span class="theme-icon" aria-hidden="true">◐</span>
+      <span id="themeText">Light</span>
+    </button>
   </main>
   <script src="script.js"></script>
 </body>

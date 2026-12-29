@@ -2,6 +2,26 @@
 
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
+const gameShell = document.querySelector(".game-shell");
+const titleScreen = document.getElementById("titleScreen");
+const levelSelect = document.getElementById("levelSelect");
+const levelGrid = document.getElementById("levelGrid");
+const gameHud = document.getElementById("gameHud");
+const holeName = document.getElementById("holeName");
+const gravityDirection = document.getElementById("gravityDirection");
+const themeToggle = document.getElementById("themeToggle");
+const themeText = document.getElementById("themeText");
+
+const levels = [
+  { name: "First Swing", unlocked: true },
+  { name: "Looking Up", unlocked: false },
+  { name: "The Wall", unlocked: false },
+  { name: "The Vault", unlocked: false },
+  { name: "Gravity Storm", unlocked: false }
+];
+
+let currentLevel = 0;
+let gravity = "DOWN";
 
 function drawStar(x, y, radius, alpha) {
   context.save();
@@ -17,9 +37,10 @@ function drawTitleScreen() {
   context.clearRect(0, 0, canvas.width, canvas.height);
 
   const background = context.createLinearGradient(0, 0, 0, canvas.height);
-  background.addColorStop(0, "#090b20");
-  background.addColorStop(0.55, "#17113a");
-  background.addColorStop(1, "#090b20");
+  const isLight = gameShell.dataset.theme === "light";
+  background.addColorStop(0, isLight ? "#d8def7" : "#090b20");
+  background.addColorStop(0.55, isLight ? "#eef0ff" : "#17113a");
+  background.addColorStop(1, isLight ? "#b9c2eb" : "#090b20");
   context.fillStyle = background;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -55,18 +76,85 @@ function drawTitleScreen() {
   context.fill();
   context.restore();
 
+}
+
+function drawLevelPlaceholder() {
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
+  const isLight = gameShell.dataset.theme === "light";
+  gradient.addColorStop(0, isLight ? "#d8def7" : "#090b20");
+  gradient.addColorStop(0.55, isLight ? "#eef0ff" : "#19123d");
+  gradient.addColorStop(1, isLight ? "#b9c2eb" : "#090b20");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.fillStyle = "#6d5bc2";
+  context.fillRect(0, canvas.height - 86, canvas.width, 86);
+  context.fillStyle = "#1a1640";
+  context.fillRect(0, 0, canvas.width, 7);
+  context.fillRect(0, canvas.height - 93, canvas.width, 7);
+
   context.save();
   context.textAlign = "center";
   context.fillStyle = "#ffffff";
-  context.shadowColor = "#7d5cff";
-  context.shadowBlur = 22;
-  context.font = "700 78px Arial, Helvetica, sans-serif";
-  context.fillText("GOLF GRAVITY", 640, 208);
-  context.shadowBlur = 0;
-  context.fillStyle = "#b8a8ff";
-  context.font = "600 22px Arial, Helvetica, sans-serif";
-  context.fillText("5-HOLE SPACE STATION PUZZLE", 640, 250);
+  context.font = "600 30px Orbitron, Arial, sans-serif";
+  context.fillText(levels[currentLevel].name.toUpperCase(), canvas.width / 2, 150);
+  context.fillStyle = "#b9acff";
+  context.font = "500 18px Barlow, Arial, sans-serif";
+  context.fillText(`HOLE ${currentLevel + 1}`, canvas.width / 2, 185);
   context.restore();
 }
 
-drawTitleScreen();
+function renderLevelGrid() {
+  levelGrid.replaceChildren();
+  levels.forEach((level, index) => {
+    const button = document.createElement("button");
+    button.className = "level-card";
+    button.type = "button";
+    button.disabled = !level.unlocked;
+    button.innerHTML = `<strong>${index + 1}</strong><span>${level.unlocked ? level.name : "LOCKED"}</span>`;
+    button.addEventListener("click", () => enterLevel(index));
+    levelGrid.appendChild(button);
+  });
+}
+
+function enterLevel(index) {
+  currentLevel = index;
+  titleScreen.hidden = true;
+  levelSelect.hidden = true;
+  gameHud.hidden = false;
+  holeName.textContent = levels[index].name;
+  gravity = "DOWN";
+  gravityDirection.textContent = gravity;
+  drawLevelPlaceholder();
+}
+
+function openLevelSelect() {
+  renderLevelGrid();
+  levelSelect.hidden = false;
+}
+
+function setTheme(theme) {
+  gameShell.dataset.theme = theme;
+  const isLight = theme === "light";
+  themeText.textContent = isLight ? "Dark" : "Light";
+  themeToggle.setAttribute("aria-label", `Switch to ${isLight ? "dark" : "light"} theme`);
+  drawTitleScreen();
+}
+
+document.getElementById("startButton").addEventListener("click", () => enterLevel(0));
+document.getElementById("holesButton").addEventListener("click", openLevelSelect);
+document.getElementById("closeLevelsButton").addEventListener("click", () => {
+  levelSelect.hidden = true;
+});
+document.getElementById("hudHolesButton").addEventListener("click", openLevelSelect);
+document.getElementById("restartButton").addEventListener("click", () => enterLevel(currentLevel));
+document.getElementById("flipButton").addEventListener("click", () => {
+  gravity = gravity === "DOWN" ? "UP" : "DOWN";
+  gravityDirection.textContent = gravity;
+});
+themeToggle.addEventListener("click", () => {
+  setTheme(gameShell.dataset.theme === "dark" ? "light" : "dark");
+});
+
+setTheme("dark");
