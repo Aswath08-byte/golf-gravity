@@ -522,6 +522,47 @@ h1 {
   color: #b9acff;
 }
 
+.storm-meter {
+  position: absolute;
+  top: 15%;
+  right: 3%;
+  width: clamp(110px, 14vw, 180px);
+  padding: clamp(7px, 0.8vw, 10px);
+  color: #ffd2ed;
+  background: rgba(58, 17, 49, 0.88);
+  border: 1px solid #f16db8;
+  border-radius: 6px;
+  font-family: "Orbitron", Arial, sans-serif;
+  font-size: clamp(8px, 0.85vw, 11px);
+  letter-spacing: 0.1em;
+}
+
+.storm-meter.warning {
+  box-shadow: 0 0 18px rgba(255, 61, 157, 0.78);
+  animation: storm-pulse 0.35s infinite alternate;
+}
+
+.storm-track {
+  height: clamp(7px, 0.8vw, 10px);
+  margin-top: 5px;
+  overflow: hidden;
+  background: #3d1834;
+  border-radius: 6px;
+}
+
+.storm-track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #ff86c9, #ff3d9d);
+  transition: width 0.08s linear;
+}
+
+@keyframes storm-pulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.45); }
+}
+
 .theme-toggle {
   position: absolute;
   z-index: 8;

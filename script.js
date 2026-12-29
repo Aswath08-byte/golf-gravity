@@ -15,6 +15,8 @@ const parCount = document.getElementById("parCount");
 const liveScore = document.getElementById("liveScore");
 const completionRings = document.getElementById("completionRings");
 const firstShotTip = document.getElementById("firstShotTip");
+const stormMeter = document.getElementById("stormMeter");
+const stormMeterFill = document.getElementById("stormMeterFill");
 const resultScreen = document.getElementById("resultScreen");
 const resultTitle = document.getElementById("resultTitle");
 const resultLabel = document.getElementById("resultLabel");
@@ -39,6 +41,19 @@ const course = {
   leftWall: [[0, 70], [28, 70], [28, 650], [0, 650]],
   rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
   bump: [[360, 650], [430, 610], [495, 650]]
+};
+const gravityStormCourse = {
+  name: "Gravity Storm",
+  par: 3,
+  ball: { x: 170, y: 640, radius: 10 },
+  cup: { x: 1110, y: 634, radius: 20 },
+  flag: { x: 1110, baseY: 634, height: 90 },
+  floor: [[0, 650], [1280, 650], [1280, 720], [0, 720]],
+  ceiling: [[0, 70], [1280, 70], [1280, 0], [0, 0]],
+  leftWall: [[0, 70], [28, 70], [28, 650], [0, 650]],
+  rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
+  bump: [[360, 650], [430, 610], [495, 650]],
+  hangingWall: [[580, 70], [650, 70], [650, 330], [580, 330]]
 };
 const lookingUpCourse = {
   name: "Looking Up",
@@ -93,6 +108,9 @@ let activeCourse = course;
 let switchActivated = false;
 let gateOpen = false;
 let switchFlash = 0;
+let stormTimer = 0;
+let stormWarning = false;
+let shakeTimer = 0;
 let gravity = "DOWN";
 let gameState = STATE.MENU;
 let accumulator = 0;
@@ -141,7 +159,6 @@ function drawStar(x, y, radius, alpha) {
   context.fill();
   context.restore();
 }
-
 function checkSwitch() {
   if (!activeCourse.switch || switchActivated || gameState !== STATE.PLAY) return;
   const distance = Math.hypot(ball.x - activeCourse.switch.x, ball.y - activeCourse.switch.y);
@@ -150,6 +167,16 @@ function checkSwitch() {
     gateOpen = true;
     switchFlash = 280;
   }
+
+}
+
+function drawStormWarning() {
+  if (!stormWarning || currentLevel !== 4) return;
+  context.save();
+  context.globalAlpha = 0.16 + Math.sin(performance.now() / 90) * 0.08;
+  context.fillStyle = "#ff3d9d";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.restore();
 }
 
 function drawTitleScreen() {
@@ -258,14 +285,15 @@ function drawCourse() {
   });
   context.globalAlpha = 1;
 
-  const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : currentLevel === 3 ? "#6b351c" : "#31285f";
-  const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : currentLevel === 3 ? "#ff9b45" : "#7561bb";
+  const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : currentLevel === 3 ? "#6b351c" : currentLevel === 4 ? "#6b2452" : "#31285f";
+  const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : currentLevel === 3 ? "#ff9b45" : currentLevel === 4 ? "#ff65bd" : "#7561bb";
   drawPolygon(activeCourse.ceiling, courseColor, courseEdge);
   drawPolygon(activeCourse.leftWall, courseColor, courseEdge);
   drawPolygon(activeCourse.rightWall, courseColor, courseEdge);
   drawPolygon(activeCourse.floor, courseColor, courseEdge);
   if (activeCourse.bump.length) drawPolygon(activeCourse.bump, "#4d3e85", "#9180db");
   if (activeCourse.wall) drawPolygon(activeCourse.wall, "#235a62", "#55d8df");
+  if (activeCourse.hangingWall) drawPolygon(activeCourse.hangingWall, "#74275a", "#ff65bd");
   if (activeCourse.switch) {
     context.save();
     context.fillStyle = switchActivated ? "#ffcf55" : "#ff9b45";
@@ -477,6 +505,10 @@ function showResult() {
     levels[3].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 4);
     localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+  } else if (currentLevel === 3 && !levels[4].unlocked) {
+    levels[4].unlocked = true;
+    unlockedLevels = Math.max(unlockedLevels, 5);
+    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
   } else if (currentLevel === 1 && !levels[2].unlocked) {
     levels[2].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 3);
@@ -533,6 +565,26 @@ function update(delta) {
     }
     trail.push({ x: ball.x, y: ball.y });
     if (trail.length > 28) trail.shift();
+  }
+  if (gameState === STATE.PLAY && currentLevel === 4) {
+    stormTimer += delta;
+    const stormProgress = Math.min(1, stormTimer / 3000);
+    stormMeterFill.style.width = `${stormProgress * 100}%`;
+    stormWarning = stormTimer >= 2250;
+    stormMeter.classList.toggle("warning", stormWarning);
+    if (stormTimer >= 3000) {
+      stormTimer = 0;
+      flipGravity();
+      shakeTimer = 220;
+    }
+  }
+  if (shakeTimer > 0) {
+    shakeTimer -= delta;
+    const shakeX = (Math.random() - 0.5) * 8;
+    const shakeY = (Math.random() - 0.5) * 8;
+    canvas.style.transform = `translate(${shakeX}px, ${shakeY}px)`;
+  } else {
+    canvas.style.transform = "";
   }
   if (gameState === STATE.RESULT) {
     resultTimer += delta;
@@ -659,7 +711,7 @@ function update(delta) {
   }
 
   function collideWithCourse() {
-    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump, activeCourse.wall, gateOpen ? null : activeCourse.gate].filter((polygon) => polygon && polygon.length);
+    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump, activeCourse.wall, activeCourse.hangingWall, gateOpen ? null : activeCourse.gate].filter((polygon) => polygon && polygon.length);
     polygons.forEach(resolvePolygonCollision);
     let bumpSurfaceY = null;
     if (ball.x >= 360 && ball.x <= 430) {
@@ -695,6 +747,7 @@ function render() {
     drawAimingFeedback();
     drawReadyArrow();
     drawDirectionFlash();
+    drawStormWarning();
   } else if (gameState === STATE.RESULT) {
     drawCourse();
     drawResult();
@@ -729,14 +782,19 @@ function renderLevelGrid() {
 
 function enterLevel(index) {
   currentLevel = index;
-  activeCourse = index === 0 ? course : index === 1 ? lookingUpCourse : index === 2 ? theWallCourse : theVaultCourse;
+  activeCourse = index === 0 ? course : index === 1 ? lookingUpCourse : index === 2 ? theWallCourse : index === 3 ? theVaultCourse : gravityStormCourse;
   titleScreen.hidden = true;
   levelSelect.hidden = true;
   gameHud.hidden = false;
   holeName.textContent = levels[index].name;
   parCount.textContent = activeCourse.par;
   strokeCount.textContent = "0";
-  firstShotTip.hidden = index > 2;
+  firstShotTip.hidden = index > 2 && index !== 4;
+  stormMeter.hidden = index !== 4;
+  stormTimer = 0;
+  stormWarning = false;
+  stormMeter.classList.remove("warning");
+  stormMeterFill.style.width = "0";
   switchActivated = false;
   gateOpen = false;
   switchFlash = 0;
@@ -770,6 +828,8 @@ function enterLevel(index) {
       ? "<strong>THE WALL</strong><span>Flip up, travel along the clear ceiling route, then drop beyond the wall.</span>"
       : index === 3
         ? "<strong>THE VAULT</strong><span>Flip up, touch the ceiling switch, then enter the floor cup beyond the open gate.</span>"
+        : index === 4
+          ? "<strong>GRAVITY STORM</strong><span>Gravity flips every 3 seconds. Use the storm meter and warning to plan your route.</span>"
       : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
   resultScreen.hidden = true;
   accumulator = 0;
@@ -848,6 +908,69 @@ canvas.addEventListener("pointermove", (event) => {
   canvas.dataset.pullX = String(dx * scale);
   canvas.dataset.pullY = String(dy * scale);
 });
+function testStormRoute() {
+  const route = [
+    { time: 0, vx: 430, vy: -526.4940464455445, gravity: "UP" },
+    { time: 0.1, gravity: "DOWN" },
+    { time: 0.9, gravity: "UP" },
+    { time: 1.0, gravity: "DOWN" },
+    { time: 1.1, gravity: "UP" },
+    { time: 1.2, gravity: "DOWN" },
+    { time: 1.7, gravity: "UP" },
+    { time: 2.2, gravity: "DOWN" }
+  ];
+  let x = gravityStormCourse.ball.x;
+  let y = gravityStormCourse.ball.y;
+  let vx = route[0].vx;
+  let vy = route[0].vy;
+  let direction = route[0].gravity;
+  let previousTime = 0;
+  const positionAt = (targetTime) => {
+    let sampleX = gravityStormCourse.ball.x;
+    let sampleY = gravityStormCourse.ball.y;
+    let sampleVy = route[0].vy;
+    let sampleDirection = route[0].gravity;
+    let samplePreviousTime = 0;
+    for (let index = 1; index < route.length; index += 1) {
+      const nextTime = Math.min(route[index].time, targetTime);
+      const duration = nextTime - samplePreviousTime;
+      const acceleration = sampleDirection === "DOWN" ? 900 : -900;
+      sampleX += route[0].vx * duration;
+      sampleY += sampleVy * duration + 0.5 * acceleration * duration * duration;
+      sampleVy += acceleration * duration;
+      samplePreviousTime = nextTime;
+      if (nextTime >= targetTime) break;
+      sampleDirection = route[index].gravity;
+    }
+    if (samplePreviousTime < targetTime) {
+      const duration = targetTime - samplePreviousTime;
+      const acceleration = sampleDirection === "DOWN" ? 900 : -900;
+      sampleX += route[0].vx * duration;
+      sampleY += sampleVy * duration + 0.5 * acceleration * duration * duration;
+    }
+    return { x: sampleX, y: sampleY };
+  };
+  for (let index = 1; index < route.length; index += 1) {
+    const duration = route[index].time - previousTime;
+    const acceleration = direction === "DOWN" ? 900 : -900;
+    x += vx * duration;
+    y += vy * duration + 0.5 * acceleration * duration * duration;
+    vy += acceleration * duration;
+    direction = route[index].gravity;
+    previousTime = route[index].time;
+  }
+  const duration = 2.35 - previousTime;
+  const acceleration = direction === "DOWN" ? 900 : -900;
+  x += vx * duration;
+  y += vy * duration + 0.5 * acceleration * duration * duration;
+  vy += acceleration * duration;
+  const speed = Math.hypot(vx, vy);
+  const cupDistance = Math.hypot(x - gravityStormCourse.cup.x, y - gravityStormCourse.cup.y);
+  const entryY = positionAt(0.953).y;
+  const exitY = positionAt(1.116).y;
+  const wallClearance = entryY > 340 && exitY > 340;
+  return { x, y, vx, vy, speed, cupDistance, wallClearance, solvable: cupDistance < 30 && speed < 450 && wallClearance };
+}
 canvas.addEventListener("pointerup", () => {
   if (canvas.dataset.dragging !== "true") return;
   const pullX = Number(canvas.dataset.pullX || 0);
@@ -863,6 +986,7 @@ canvas.addEventListener("pointerup", () => {
     lastShotPosition = { x: ball.x, y: ball.y };
     previousGravity = gravity;
   }
+
   restTimer = 0;
   restTimer = 0;
   delete canvas.dataset.dragging;
@@ -910,6 +1034,10 @@ themeToggle.addEventListener("click", () => {
 });
 
 setTheme("dark");
+const stormRouteTest = testStormRoute();
+if (!stormRouteTest.solvable) {
+  throw new Error("Gravity Storm route test failed");
+}
 try {
   records = JSON.parse(localStorage.getItem("golfGravityRecords") || "{}");
 } catch (error) {
