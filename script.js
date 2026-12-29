@@ -12,8 +12,18 @@ const holeName = document.getElementById("holeName");
 const gravityDirection = document.getElementById("gravityDirection");
 const strokeCount = document.getElementById("strokeCount");
 const parCount = document.getElementById("parCount");
+const liveScore = document.getElementById("liveScore");
 const completionRings = document.getElementById("completionRings");
 const firstShotTip = document.getElementById("firstShotTip");
+const resultScreen = document.getElementById("resultScreen");
+const resultTitle = document.getElementById("resultTitle");
+const resultLabel = document.getElementById("resultLabel");
+const resultStarsElement = document.getElementById("resultStars");
+const finalScore = document.getElementById("finalScore");
+const resultStrokes = document.getElementById("resultStrokes");
+const resultTime = document.getElementById("resultTime");
+const resultFlips = document.getElementById("resultFlips");
+const recordScore = document.getElementById("recordScore");
 const themeToggle = document.getElementById("themeToggle");
 const themeText = document.getElementById("themeText");
 const FIXED_STEP = 1000 / 60;
@@ -50,6 +60,9 @@ let restTimer = 0;
 let strokes = 0;
 let flips = 0;
 let directionFlashTimer = 0;
+let elapsedSeconds = 0;
+let finalScoreValue = 0;
+let records = {};
 let shrinkTimer = 0;
 let isShrinking = false;
 let previousGravity = "DOWN";
@@ -340,6 +353,49 @@ function drawDirectionFlash() {
   context.restore();
 }
 
+function calculateLiveScore() {
+  const extraStrokes = Math.max(0, strokes - course.par);
+  const fullSeconds = Math.floor(elapsedSeconds);
+  return Math.max(100, 1000 - 120 * extraStrokes - 4 * fullSeconds);
+}
+
+function formatTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = Math.floor(seconds % 60);
+  return `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
+
+function showResult() {
+  finalScoreValue = calculateLiveScore();
+  const stars = strokes < course.par ? 3 : strokes === course.par ? 2 : 1;
+  const label = strokes < course.par - 1
+    ? "Eagle"
+    : strokes < course.par
+      ? "Birdie"
+      : strokes === course.par
+        ? "Par"
+        : strokes === course.par + 1
+          ? "Bogey"
+          : "Double Bogey";
+  const recordKey = String(currentLevel);
+  const previousRecord = records[recordKey] || 0;
+  if (finalScoreValue > previousRecord) {
+    records[recordKey] = finalScoreValue;
+    localStorage.setItem("golfGravityRecords", JSON.stringify(records));
+  }
+  resultTitle.textContent = levels[currentLevel].name;
+  resultLabel.textContent = label;
+  resultStarsElement.textContent = "★".repeat(stars);
+  finalScore.textContent = finalScoreValue;
+  resultStrokes.textContent = strokes;
+  resultTime.textContent = formatTime(elapsedSeconds);
+  resultFlips.textContent = flips;
+  recordScore.textContent = Math.max(previousRecord, finalScoreValue);
+  resultScreen.hidden = false;
+  gameHud.hidden = true;
+  gameState = STATE.RESULT;
+}
+
 function drawResult() {
   context.save();
   context.fillStyle = "rgba(4, 6, 20, 0.88)";
@@ -359,6 +415,8 @@ function drawResult() {
 
 function update(delta) {
   if (gameState === STATE.PLAY) {
+    elapsedSeconds += delta / 1000;
+    liveScore.textContent = calculateLiveScore();
     const step = delta / 1000 / physics.substeps;
     for (let substep = 0; substep < physics.substeps; substep += 1) {
       ball.vy += (gravity === "DOWN" ? physics.gravity : -physics.gravity) * step;
@@ -387,9 +445,7 @@ function update(delta) {
     if (shrinkTimer >= 0.9) {
       isShrinking = false;
       shrinkTimer = 0;
-      gameState = STATE.RESULT;
-      resultStars = strokes <= course.par ? 3 : strokes <= course.par + 1 ? 2 : 1;
-      resultTimer = 0;
+      showResult();
     }
   }
 
@@ -405,36 +461,37 @@ function update(delta) {
       if (intersects) inside = !inside;
     }
 
-    function checkCup() {
-      if (isShrinking || gameState !== STATE.PLAY) return;
-      const distance = Math.hypot(ball.x - course.cup.x, ball.y - course.cup.y);
-      const speed = Math.hypot(ball.vx, ball.vy);
-      if (distance < course.cup.radius && speed < 450) {
-        isShrinking = true;
-        shrinkTimer = 0;
-        ball.vx = 0;
-        ball.vy = 0;
-      }
-    }
+    return inside;
+  }
 
-    function checkOutOfBounds() {
-      if (gameState !== STATE.PLAY || isShrinking) return;
-      const outside = ball.x < -30 || ball.x > canvas.width + 30
-        || ball.y < -30 || ball.y > canvas.height + 30;
-      if (!outside) return;
-      strokes += 1;
-      strokeCount.textContent = strokes;
-      ball.x = lastShotPosition.x;
-      ball.y = lastShotPosition.y;
+  function checkCup() {
+    if (isShrinking || gameState !== STATE.PLAY) return;
+    const distance = Math.hypot(ball.x - course.cup.x, ball.y - course.cup.y);
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (distance < course.cup.radius && speed < 450) {
+      isShrinking = true;
+      shrinkTimer = 0;
       ball.vx = 0;
       ball.vy = 0;
-      ball.resting = true;
-      restTimer = 0;
-      gravity = previousGravity;
-      gravityDirection.textContent = gravity;
-      gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
     }
-    return inside;
+  }
+
+  function checkOutOfBounds() {
+    if (gameState !== STATE.PLAY || isShrinking) return;
+    const outside = ball.x < -30 || ball.x > canvas.width + 30
+      || ball.y < -30 || ball.y > canvas.height + 30;
+    if (!outside) return;
+    strokes += 1;
+    strokeCount.textContent = strokes;
+    ball.x = lastShotPosition.x;
+    ball.y = lastShotPosition.y;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.resting = true;
+    restTimer = 0;
+    gravity = previousGravity;
+    gravityDirection.textContent = gravity;
+    gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
   }
 
   function closestPointOnSegment(px, py, ax, ay, bx, by) {
@@ -541,6 +598,7 @@ function render() {
     drawCourse();
     drawResult();
   }
+
 }
 
 function frame(now) {
@@ -593,12 +651,15 @@ function enterLevel(index) {
   aimPoint = null;
   trail.length = 0;
   strokes = 0;
+  elapsedSeconds = 0;
+  liveScore.textContent = "1000";
   strokeCount.textContent = strokes;
   flips = 0;
   directionFlashTimer = 0;
   restTimer = 0;
   previousGravity = gravity;
   gameState = STATE.PLAY;
+  resultScreen.hidden = true;
   accumulator = 0;
   drawCourse();
 }
@@ -629,6 +690,15 @@ document.getElementById("closeLevelsButton").addEventListener("click", () => {
 });
 document.getElementById("hudHolesButton").addEventListener("click", openLevelSelect);
 document.getElementById("restartButton").addEventListener("click", () => enterLevel(currentLevel));
+document.getElementById("retryButton").addEventListener("click", () => enterLevel(currentLevel));
+document.getElementById("nextButton").addEventListener("click", () => {
+  const nextLevel = currentLevel === levels.length - 1 ? 0 : currentLevel + 1;
+  enterLevel(nextLevel);
+});
+document.getElementById("resultHolesButton").addEventListener("click", () => {
+  resultScreen.hidden = true;
+  openLevelSelect();
+});
 document.getElementById("flipButton").addEventListener("click", () => {
   flipGravity();
 });
@@ -724,4 +794,13 @@ themeToggle.addEventListener("click", () => {
 });
 
 setTheme("dark");
+try {
+  records = JSON.parse(localStorage.getItem("golfGravityRecords") || "{}");
+} catch (error) {
+  if (error instanceof SyntaxError) {
+    records = {};
+  } else {
+    throw error;
+  }
+}
 requestAnimationFrame(frame);

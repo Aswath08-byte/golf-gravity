@@ -77,6 +77,10 @@
           <span class="hud-label">STROKES / PAR</span>
           <strong><span id="strokeCount">0</span> / <span id="parCount">2</span></strong>
         </div>
+        <div class="score-readout">
+          <span class="hud-label">LIVE SCORE</span>
+          <strong id="liveScore">1000</strong>
+        </div>
         <div class="gravity-readout gravity-pill">
           <span class="hud-label">GRAVITY</span>
           <strong id="gravityDirection">DOWN</strong>
@@ -97,6 +101,27 @@
         <button class="icon-button" id="restartButton" type="button" aria-label="Restart hole">Restart</button>
         <button class="icon-button gravity-button" id="flipButton" type="button" aria-label="Flip gravity">Flip</button>
         <button class="icon-button" id="hudHolesButton" type="button" aria-label="Open holes">Holes</button>
+      </div>
+    </section>
+
+    <section class="result-screen" id="resultScreen" aria-labelledby="resultTitle" hidden>
+      <div class="result-panel">
+        <p class="eyebrow">HOLE COMPLETE</p>
+        <h2 id="resultTitle">First Swing</h2>
+        <p class="result-label" id="resultLabel">Birdie</p>
+        <div class="result-stars" id="resultStars" aria-label="Stars earned">★★★</div>
+        <div class="result-grid">
+          <div><span>FINAL SCORE</span><strong id="finalScore">1000</strong></div>
+          <div><span>STROKES</span><strong id="resultStrokes">0</strong></div>
+          <div><span>TIME</span><strong id="resultTime">0:00</strong></div>
+          <div><span>FLIPS</span><strong id="resultFlips">0</strong></div>
+          <div><span>RECORD</span><strong id="recordScore">—</strong></div>
+        </div>
+        <div class="result-actions">
+          <button class="button button-secondary" id="retryButton" type="button">Retry</button>
+          <button class="button button-primary" id="nextButton" type="button">Next</button>
+          <button class="button button-secondary" id="resultHolesButton" type="button">Holes</button>
+        </div>
       </div>
     </section>
 
