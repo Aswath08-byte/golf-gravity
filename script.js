@@ -52,6 +52,19 @@ const lookingUpCourse = {
   rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
   bump: []
 };
+const theWallCourse = {
+  name: "The Wall",
+  par: 3,
+  ball: { x: 170, y: 640, radius: 10 },
+  cup: { x: 1110, y: 634, radius: 20 },
+  flag: { x: 1110, baseY: 634, height: 90 },
+  floor: [[0, 650], [1280, 650], [1280, 720], [0, 720]],
+  ceiling: [[0, 70], [1280, 70], [1280, 0], [0, 0]],
+  leftWall: [[0, 70], [28, 70], [28, 650], [0, 650]],
+  rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
+  bump: [],
+  wall: [[580, 650], [650, 650], [650, 240], [580, 240]]
+};
 
 const levels = [
   { name: "First Swing", unlocked: true },
@@ -218,13 +231,14 @@ function drawCourse() {
   });
   context.globalAlpha = 1;
 
-  const courseColor = currentLevel === 1 ? "#4a2a75" : "#31285f";
-  const courseEdge = currentLevel === 1 ? "#9d65d1" : "#7561bb";
+  const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : "#31285f";
+  const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : "#7561bb";
   drawPolygon(activeCourse.ceiling, courseColor, courseEdge);
   drawPolygon(activeCourse.leftWall, courseColor, courseEdge);
   drawPolygon(activeCourse.rightWall, courseColor, courseEdge);
   drawPolygon(activeCourse.floor, courseColor, courseEdge);
   if (activeCourse.bump.length) drawPolygon(activeCourse.bump, "#4d3e85", "#9180db");
+  if (activeCourse.wall) drawPolygon(activeCourse.wall, "#235a62", "#55d8df");
 
   context.fillStyle = "#090b20";
   context.beginPath();
@@ -404,7 +418,11 @@ function showResult() {
   }
   if (currentLevel === 0 && !levels[1].unlocked) {
     levels[1].unlocked = true;
-    unlockedLevels = 2;
+    unlockedLevels = Math.max(unlockedLevels, 2);
+    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+  } else if (currentLevel === 1 && !levels[2].unlocked) {
+    levels[2].unlocked = true;
+    unlockedLevels = Math.max(unlockedLevels, 3);
     localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
   }
   resultTitle.textContent = levels[currentLevel].name;
@@ -582,7 +600,7 @@ function update(delta) {
   }
 
   function collideWithCourse() {
-    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump].filter((polygon) => polygon.length);
+    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump, activeCourse.wall].filter((polygon) => polygon && polygon.length);
     polygons.forEach(resolvePolygonCollision);
     let bumpSurfaceY = null;
     if (ball.x >= 360 && ball.x <= 430) {
@@ -652,14 +670,14 @@ function renderLevelGrid() {
 
 function enterLevel(index) {
   currentLevel = index;
-  activeCourse = index === 0 ? course : lookingUpCourse;
+  activeCourse = index === 0 ? course : index === 1 ? lookingUpCourse : theWallCourse;
   titleScreen.hidden = true;
   levelSelect.hidden = true;
   gameHud.hidden = false;
   holeName.textContent = levels[index].name;
   parCount.textContent = activeCourse.par;
   strokeCount.textContent = "0";
-  firstShotTip.hidden = index !== 0 && index !== 1;
+  firstShotTip.hidden = index > 2;
   Array.from(completionRings.children).forEach((ring, ringIndex) => {
     ring.classList.toggle("active", ringIndex === index);
     ring.classList.toggle("complete", ringIndex < index);
@@ -686,7 +704,9 @@ function enterLevel(index) {
   gameState = STATE.PLAY;
   firstShotTip.innerHTML = index === 1
     ? "<strong>LOOKING UP</strong><span>Flip gravity to rise. The ceiling cup is on the right.</span>"
-    : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
+    : index === 2
+      ? "<strong>THE WALL</strong><span>Flip up, travel along the clear ceiling route, then drop beyond the wall.</span>"
+      : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
   resultScreen.hidden = true;
   accumulator = 0;
   drawCourse();
