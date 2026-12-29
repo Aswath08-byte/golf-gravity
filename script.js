@@ -282,6 +282,23 @@ function drawCourse() {
   context.fillStyle = background;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
+  const hallPhase = (performance.now() / 1200) % 1;
+  context.save();
+  context.fillStyle = isLight ? "#aeb7df" : "#17113a";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = isLight ? "#d8def7" : "#090b20";
+  context.fillRect(0, 0, canvas.width, 70);
+  context.fillRect(0, 650, canvas.width, 70);
+  context.strokeStyle = isLight ? "#7d6bc0" : "#4f3d91";
+  context.lineWidth = 2;
+  for (let x = -80 + hallPhase * 80; x < canvas.width; x += 80) {
+    context.beginPath();
+    context.moveTo(x, 70);
+    context.lineTo(x + 45, 650);
+    context.stroke();
+  }
+  context.restore();
+
   const stars = [[92, 120], [230, 180], [350, 95], [510, 160], [660, 98],
     [805, 165], [955, 105], [1100, 185], [1220, 112], [118, 310],
     [300, 360], [455, 285], [620, 340], [785, 290], [945, 365], [1150, 310]];
@@ -294,6 +311,31 @@ function drawCourse() {
   });
   context.globalAlpha = 1;
 
+  context.save();
+  context.translate(1100, 142);
+  context.fillStyle = "#2c68a5";
+  context.beginPath();
+  context.arc(0, 0, 52, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "#88bfe8";
+  context.lineWidth = 3;
+  context.stroke();
+  context.fillStyle = "#63a66f";
+  context.beginPath();
+  context.ellipse(-18, -12, 18, 10, -0.4, 0, Math.PI * 2);
+  context.ellipse(14, 15, 22, 11, 0.3, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  const directionGlow = gravity === "DOWN" ? "#63a66f" : "#8a72ff";
+  context.save();
+  context.globalAlpha = 0.16;
+  context.fillStyle = directionGlow;
+  context.shadowColor = directionGlow;
+  context.shadowBlur = 36;
+  context.fillRect(28, 70, 1224, 580);
+  context.restore();
+
   const courseColor = currentLevel === 1 ? "#4a2a75" : currentLevel === 2 ? "#1d5f68" : currentLevel === 3 ? "#6b351c" : currentLevel === 4 ? "#6b2452" : "#31285f";
   const courseEdge = currentLevel === 1 ? "#9d65d1" : currentLevel === 2 ? "#55d8df" : currentLevel === 3 ? "#ff9b45" : currentLevel === 4 ? "#ff65bd" : "#7561bb";
   drawPolygon(activeCourse.ceiling, courseColor, courseEdge);
@@ -303,6 +345,18 @@ function drawCourse() {
   if (activeCourse.bump.length) drawPolygon(activeCourse.bump, "#4d3e85", "#9180db");
   if (activeCourse.wall) drawPolygon(activeCourse.wall, "#235a62", "#55d8df");
   if (activeCourse.hangingWall) drawPolygon(activeCourse.hangingWall, "#74275a", "#ff65bd");
+
+  context.save();
+  context.globalAlpha = 0.5;
+  context.fillStyle = directionGlow;
+  context.shadowColor = directionGlow;
+  context.shadowBlur = 18;
+  const panelOffset = (performance.now() / 900) % 1;
+  for (let x = 60; x < canvas.width - 60; x += 160) {
+    context.fillRect(x + panelOffset * 30, 76, 70, 5);
+    context.fillRect(x - panelOffset * 30, 639, 70, 5);
+  }
+  context.restore();
   if (activeCourse.switch) {
     context.save();
     context.fillStyle = switchActivated ? "#ffcf55" : "#ff9b45";
