@@ -43,6 +43,7 @@ let previousTime = performance.now();
 let resultTimer = 0;
 let resultStars = 0;
 let restTimer = 0;
+let strokes = 0;
 const physics = {
   gravity: 900,
   speedCap: 1300,
@@ -405,6 +406,7 @@ function enterLevel(index) {
   ball.vy = 0;
   ball.resting = true;
   lastShotPosition = { x: ball.x, y: ball.y };
+  strokes = 0;
   restTimer = 0;
   gameState = STATE.PLAY;
   accumulator = 0;
@@ -451,6 +453,7 @@ document.getElementById("gameCanvas").addEventListener("pointerdown", (event) =>
   const distance = Math.hypot(pointerX - ball.x, pointerY - ball.y);
   if (distance <= ball.radius + 18) {
     canvas.dataset.dragging = "true";
+    canvas.setPointerCapture(event.pointerId);
   }
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -463,7 +466,7 @@ canvas.addEventListener("pointermove", (event) => {
   const dx = ball.x - pointerX;
   const dy = ball.y - pointerY;
   const distance = Math.hypot(dx, dy);
-  const maxPull = 180;
+  const maxPull = 170;
   const scale = distance > maxPull ? maxPull / distance : 1;
   canvas.dataset.pullX = String(dx * scale);
   canvas.dataset.pullY = String(dy * scale);
@@ -472,15 +475,31 @@ canvas.addEventListener("pointerup", () => {
   if (canvas.dataset.dragging !== "true") return;
   const pullX = Number(canvas.dataset.pullX || 0);
   const pullY = Number(canvas.dataset.pullY || 0);
-  ball.vx = pullX * 7;
-  ball.vy = pullY * 7;
-  ball.resting = false;
-  lastShotPosition = { x: ball.x, y: ball.y };
+  const launchSpeed = Math.hypot(pullX, pullY) * 7;
+  if (launchSpeed >= 60) {
+    ball.vx = pullX * 7;
+    ball.vy = pullY * 7;
+    ball.resting = false;
+    strokes += 1;
+    lastShotPosition = { x: ball.x, y: ball.y };
+  }
+  restTimer = 0;
   restTimer = 0;
   delete canvas.dataset.dragging;
   delete canvas.dataset.pullX;
   delete canvas.dataset.pullY;
 });
+canvas.addEventListener("pointercancel", cancelAim);
+window.addEventListener("blur", cancelAim);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) cancelAim();
+});
+
+function cancelAim() {
+  delete canvas.dataset.dragging;
+  delete canvas.dataset.pullX;
+  delete canvas.dataset.pullY;
+}
 document.addEventListener("keydown", (event) => {
   if (event.code === "Space" && gameState === STATE.PLAY) {
     event.preventDefault();
