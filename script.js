@@ -42,12 +42,16 @@ let accumulator = 0;
 let previousTime = performance.now();
 let resultTimer = 0;
 let resultStars = 0;
+let restTimer = 0;
 const physics = {
   gravity: 900,
   speedCap: 1300,
   substeps: 6,
-  restitution: 0.72,
-  friction: 0.985
+  restitution: 0.42,
+  impactRestitutionThreshold: 60,
+  friction: 1.4,
+  restSpeedThreshold: 14,
+  restDuration: 0.35
 };
 const ball = {
   x: course.ball.x,
@@ -308,13 +312,18 @@ function update(delta) {
     ball.y += ny * penetration;
     const normalVelocity = ball.vx * nx + ball.vy * ny;
     if (normalVelocity < 0) {
-      ball.vx -= (1 + physics.restitution) * normalVelocity * nx;
-      ball.vy -= (1 + physics.restitution) * normalVelocity * ny;
+      const impactSpeed = Math.abs(normalVelocity);
+      const restitution = impactSpeed > physics.impactRestitutionThreshold
+        ? physics.restitution
+        : 0;
+      ball.vx -= (1 + restitution) * normalVelocity * nx;
+      ball.vy -= (1 + restitution) * normalVelocity * ny;
       const tangentX = -ny;
       const tangentY = nx;
       const tangentVelocity = ball.vx * tangentX + ball.vy * tangentY;
-      ball.vx -= tangentVelocity * tangentX * (1 - physics.friction);
-      ball.vy -= tangentVelocity * tangentY * (1 - physics.friction);
+      const frictionAmount = Math.min(1, physics.friction * 0.016);
+      ball.vx -= tangentVelocity * tangentX * frictionAmount;
+      ball.vy -= tangentVelocity * tangentY * frictionAmount;
     }
     return true;
   }
@@ -322,11 +331,26 @@ function update(delta) {
   function collideWithCourse() {
     const polygons = [course.floor, course.ceiling, course.leftWall, course.rightWall, course.bump];
     polygons.forEach(resolvePolygonCollision);
-    ball.resting = Math.abs(ball.vy) < 8 && Math.abs(ball.vx) < 8
-      && (gravity === "DOWN" ? ball.y > 620 : ball.y < 100);
+    let bumpSurfaceY = null;
+    if (ball.x >= 360 && ball.x <= 430) {
+      bumpSurfaceY = 650 - 0.5714286 * (ball.x - 360);
+    } else if (ball.x > 430 && ball.x <= 495) {
+      bumpSurfaceY = 610 + 0.6153846 * (ball.x - 430);
+    }
+    const gravityFacingSurface = gravity === "DOWN"
+      ? ball.y + ball.radius >= course.floor[0][1] - 1
+        || (bumpSurfaceY !== null && Math.abs(ball.y + ball.radius - bumpSurfaceY) < 2)
+      : ball.y - ball.radius <= course.ceiling[0][1] + 1;
+    const lowSpeed = Math.hypot(ball.vx, ball.vy) < physics.restSpeedThreshold;
+    if (gravityFacingSurface && lowSpeed) {
+      restTimer += (FIXED_STEP / 1000) / physics.substeps;
+    } else {
+      restTimer = 0;
+    }
+    ball.resting = restTimer >= physics.restDuration;
     if (ball.resting) {
-      ball.vx *= 0.86;
-      ball.vy *= 0.86;
+      ball.vx = 0;
+      ball.vy = 0;
     }
   }
 }
@@ -381,6 +405,7 @@ function enterLevel(index) {
   ball.vy = 0;
   ball.resting = true;
   lastShotPosition = { x: ball.x, y: ball.y };
+  restTimer = 0;
   gameState = STATE.PLAY;
   accumulator = 0;
   drawCourse();
@@ -451,6 +476,7 @@ canvas.addEventListener("pointerup", () => {
   ball.vy = pullY * 7;
   ball.resting = false;
   lastShotPosition = { x: ball.x, y: ball.y };
+  restTimer = 0;
   delete canvas.dataset.dragging;
   delete canvas.dataset.pullX;
   delete canvas.dataset.pullY;
