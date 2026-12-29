@@ -124,6 +124,7 @@ let directionFlashTimer = 0;
 let elapsedSeconds = 0;
 let finalScoreValue = 0;
 let records = {};
+let bestStars = {};
 let unlockedLevels = 1;
 let selectedLevelIndex = 0;
 let shrinkTimer = 0;
@@ -480,6 +481,24 @@ function formatTime(seconds) {
   return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
+function loadLocal(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLocal(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function showResult() {
   finalScoreValue = calculateLiveScore();
   const stars = strokes < activeCourse.par ? 3 : strokes === activeCourse.par ? 2 : 1;
@@ -496,24 +515,29 @@ function showResult() {
   const previousRecord = records[recordKey] || 0;
   if (finalScoreValue > previousRecord) {
     records[recordKey] = finalScoreValue;
-    localStorage.setItem("golfGravityRecords", JSON.stringify(records));
+    saveLocal("golfGravityRecords", records);
+  }
+  const previousStars = bestStars[recordKey] || 0;
+  if (stars > previousStars) {
+    bestStars[recordKey] = stars;
+    saveLocal("golfGravityBestStars", bestStars);
   }
   if (currentLevel === 0 && !levels[1].unlocked) {
     levels[1].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 2);
-    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+    saveLocal("golfGravityUnlockedLevels", unlockedLevels);
   } else if (currentLevel === 2 && !levels[3].unlocked) {
     levels[3].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 4);
-    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+    saveLocal("golfGravityUnlockedLevels", unlockedLevels);
   } else if (currentLevel === 3 && !levels[4].unlocked) {
     levels[4].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 5);
-    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+    saveLocal("golfGravityUnlockedLevels", unlockedLevels);
   } else if (currentLevel === 1 && !levels[2].unlocked) {
     levels[2].unlocked = true;
     unlockedLevels = Math.max(unlockedLevels, 3);
-    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
+    saveLocal("golfGravityUnlockedLevels", unlockedLevels);
   }
   resultTitle.textContent = levels[currentLevel].name;
   resultLabel.textContent = label;
@@ -776,8 +800,11 @@ function renderLevelGrid() {
     button.type = "button";
     button.disabled = !level.unlocked;
     const record = records[String(index)] || 0;
-    const stars = record > 0 ? (record >= 900 ? 3 : record >= 650 ? 2 : 1) : 0;
-    button.innerHTML = `<strong class="card-hole">${index + 1}</strong><span class="card-name">${level.name}</span><span class="card-hint">${level.hint}</span><span class="card-stats">PAR ${level.par} · ${"★".repeat(stars)}${"☆".repeat(3 - stars)} · BEST ${record || "—"}</span>`;
+    const stars = bestStars[String(index)] || 0;
+    const lockedMessage = `LOCKED · Complete hole ${index} to unlock`;
+    button.innerHTML = level.unlocked
+      ? `<strong class="card-hole">${index + 1}</strong><span class="card-name">${level.name}</span><span class="card-hint">${level.hint}</span><span class="card-stats">PAR ${level.par} · ${"★".repeat(stars)}${"☆".repeat(3 - stars)} · BEST ${record || "—"}</span>`
+      : `<strong class="card-hole">${index + 1}</strong><span class="card-name">${level.name}</span><span class="card-hint">${lockedMessage}</span><span class="card-stats">PAR ${level.par} · LOCKED</span>`;
     button.classList.toggle("selected", index === selectedLevelIndex);
     button.addEventListener("click", () => {
       if (level.unlocked) enterLevel(index);
@@ -1078,16 +1105,11 @@ const stormRouteTest = testStormRoute();
 if (!stormRouteTest.solvable) {
   throw new Error("Gravity Storm route test failed");
 }
-try {
-  records = JSON.parse(localStorage.getItem("golfGravityRecords") || "{}");
-} catch (error) {
-  if (error instanceof SyntaxError) {
-    records = {};
-  } else {
-    throw error;
-  }
-}
-unlockedLevels = Number(localStorage.getItem("golfGravityUnlockedLevels") || "1");
+records = loadLocal("golfGravityRecords", {});
+bestStars = loadLocal("golfGravityBestStars", {});
+const storedUnlockedLevels = loadLocal("golfGravityUnlockedLevels", 1);
+unlockedLevels = Math.max(1, Number(storedUnlockedLevels) || 1);
+levels[0].unlocked = true;
 for (let index = 1; index < unlockedLevels && index < levels.length; index += 1) {
   levels[index].unlocked = true;
 }
