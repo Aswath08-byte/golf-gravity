@@ -73,10 +73,25 @@
           <span class="hud-label">CURRENT HOLE</span>
           <strong id="holeName">First Swing</strong>
         </div>
-        <div class="gravity-readout">
+        <div class="stroke-readout">
+          <span class="hud-label">STROKES / PAR</span>
+          <strong><span id="strokeCount">0</span> / <span id="parCount">2</span></strong>
+        </div>
+        <div class="gravity-readout gravity-pill">
           <span class="hud-label">GRAVITY</span>
           <strong id="gravityDirection">DOWN</strong>
         </div>
+      </div>
+      <div class="completion-rings" id="completionRings" aria-label="Five-hole completion">
+        <span class="completion-ring active">1</span>
+        <span class="completion-ring">2</span>
+        <span class="completion-ring">3</span>
+        <span class="completion-ring">4</span>
+        <span class="completion-ring">5</span>
+      </div>
+      <div class="first-shot-tip" id="firstShotTip">
+        <strong>FIRST SHOT</strong>
+        <span>Drag backward from the resting ball, then release.</span>
       </div>
       <div class="hud-actions">
         <button class="icon-button" id="restartButton" type="button" aria-label="Restart hole">Restart</button>

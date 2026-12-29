@@ -10,6 +10,10 @@ const levelGrid = document.getElementById("levelGrid");
 const gameHud = document.getElementById("gameHud");
 const holeName = document.getElementById("holeName");
 const gravityDirection = document.getElementById("gravityDirection");
+const strokeCount = document.getElementById("strokeCount");
+const parCount = document.getElementById("parCount");
+const completionRings = document.getElementById("completionRings");
+const firstShotTip = document.getElementById("firstShotTip");
 const themeToggle = document.getElementById("themeToggle");
 const themeText = document.getElementById("themeText");
 const FIXED_STEP = 1000 / 60;
@@ -419,6 +423,7 @@ function update(delta) {
         || ball.y < -30 || ball.y > canvas.height + 30;
       if (!outside) return;
       strokes += 1;
+      strokeCount.textContent = strokes;
       ball.x = lastShotPosition.x;
       ball.y = lastShotPosition.y;
       ball.vx = 0;
@@ -569,6 +574,13 @@ function enterLevel(index) {
   levelSelect.hidden = true;
   gameHud.hidden = false;
   holeName.textContent = levels[index].name;
+  parCount.textContent = course.par;
+  strokeCount.textContent = "0";
+  firstShotTip.hidden = index === 0 ? false : true;
+  Array.from(completionRings.children).forEach((ring, ringIndex) => {
+    ring.classList.toggle("active", ringIndex === index);
+    ring.classList.toggle("complete", ringIndex < index);
+  });
   gravity = "DOWN";
   gravityDirection.textContent = gravity;
   ball.x = course.ball.x;
@@ -581,6 +593,7 @@ function enterLevel(index) {
   aimPoint = null;
   trail.length = 0;
   strokes = 0;
+  strokeCount.textContent = strokes;
   flips = 0;
   directionFlashTimer = 0;
   restTimer = 0;
@@ -659,6 +672,8 @@ canvas.addEventListener("pointerup", () => {
     ball.vy = pullY * 7;
     ball.resting = false;
     strokes += 1;
+    strokeCount.textContent = strokes;
+    firstShotTip.hidden = true;
     lastShotPosition = { x: ball.x, y: ball.y };
     previousGravity = gravity;
   }
@@ -700,6 +715,7 @@ function flipGravity() {
   gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
   directionFlashTimer = 280;
   flips += 1;
+  if (firstShotTip && !firstShotTip.hidden) firstShotTip.hidden = true;
   restTimer = 0;
   ball.resting = false;
 }

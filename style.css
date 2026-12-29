@@ -328,6 +328,22 @@ h1 {
   text-shadow: 0 2px 8px #050714;
 }
 
+.stroke-readout {
+  text-align: center;
+}
+
+.gravity-pill {
+  padding: clamp(5px, 0.7vw, 9px) clamp(9px, 1vw, 14px);
+  background: rgba(25, 19, 60, 0.88);
+  border: 1px solid #6d5bc2;
+  border-radius: 18px;
+}
+
+.gravity-pill .hud-label {
+  display: block;
+  margin-bottom: 2px;
+}
+
 .hud-top strong {
   display: block;
   font-size: clamp(12px, 1.5vw, 20px);
@@ -360,6 +376,65 @@ h1 {
 .gravity-button {
   color: #090b20;
   background: #9d8aff;
+}
+
+.completion-rings {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  display: flex;
+  gap: clamp(5px, 0.65vw, 9px);
+  transform: translateX(-50%);
+}
+
+.completion-ring {
+  width: clamp(22px, 2.5vw, 34px);
+  height: clamp(22px, 2.5vw, 34px);
+  display: grid;
+  place-items: center;
+  color: #a8a0c4;
+  background: rgba(20, 15, 48, 0.86);
+  border: 2px solid #554c72;
+  border-radius: 50%;
+  font-family: "Orbitron", Arial, sans-serif;
+  font-size: clamp(8px, 0.85vw, 11px);
+}
+
+.completion-ring.active {
+  color: #090b20;
+  background: #9d8aff;
+  border-color: #d6ceff;
+  box-shadow: 0 0 14px rgba(157, 138, 255, 0.62);
+}
+
+.completion-ring.complete {
+  color: #090b20;
+  background: #65a9db;
+  border-color: #b5ddf5;
+}
+
+.first-shot-tip {
+  position: absolute;
+  top: 15%;
+  left: 3%;
+  max-width: clamp(150px, 18vw, 240px);
+  padding: clamp(8px, 1vw, 13px);
+  color: #dcd5ff;
+  background: rgba(20, 15, 48, 0.82);
+  border-left: 3px solid #9d8aff;
+  border-radius: 4px;
+  font-family: "Barlow", Arial, sans-serif;
+  font-size: clamp(9px, 1vw, 13px);
+  line-height: 1.25;
+}
+
+.first-shot-tip strong {
+  display: block;
+  margin-bottom: 3px;
+  font-family: "Orbitron", Arial, sans-serif;
+  font-size: 0.85em;
+  letter-spacing: 0.12em;
+  color: #b9acff;
 }
 
 .theme-toggle {
