@@ -859,6 +859,7 @@ function enterLevel(index) {
   });
   gravity = "DOWN";
   gravityDirection.textContent = gravity;
+  gravityDirection.style.color = "#65a9db";
   ball.x = activeCourse.ball.x;
   ball.y = activeCourse.ball.y;
   ball.vx = 0;
@@ -868,15 +869,18 @@ function enterLevel(index) {
   previousGravity = gravity;
   aimPoint = null;
   trail.length = 0;
-  strokes = 0;
-  elapsedSeconds = 0;
-  liveScore.textContent = "1000";
-  strokeCount.textContent = strokes;
-  flips = 0;
   directionFlashTimer = 0;
   restTimer = 0;
+  strokes = 0;
+  flips = 0;
+  elapsedSeconds = 0;
+  isShrinking = false;
+  shrinkTimer = 0;
+  liveScore.textContent = "1000";
+  strokeCount.textContent = "0";
   previousGravity = gravity;
   gameState = STATE.PLAY;
+  resultScreen.hidden = true;
   firstShotTip.innerHTML = index === 1
     ? "<strong>LOOKING UP</strong><span>Flip gravity to rise. The ceiling cup is on the right.</span>"
     : index === 2
@@ -886,7 +890,6 @@ function enterLevel(index) {
         : index === 4
           ? "<strong>GRAVITY STORM</strong><span>Gravity flips every 3 seconds. Use the storm meter and warning to plan your route.</span>"
       : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
-  resultScreen.hidden = true;
   accumulator = 0;
   drawCourse();
   canvas.focus({ preventScroll: true });
