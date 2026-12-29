@@ -17,7 +17,7 @@ const STATE = Object.freeze({ MENU: "MENU", PLAY: "PLAY", RESULT: "RESULT" });
 const course = {
   name: "First Swing",
   par: 2,
-  ball: { x: 170, y: 608, radius: 14 },
+  ball: { x: 170, y: 640, radius: 10 },
   cup: { x: 1110, y: 634, radius: 20 },
   flag: { x: 1110, baseY: 634, height: 90 },
   floor: [[0, 650], [1280, 650], [1280, 720], [0, 720]],
@@ -42,6 +42,22 @@ let accumulator = 0;
 let previousTime = performance.now();
 let resultTimer = 0;
 let resultStars = 0;
+const physics = {
+  gravity: 900,
+  speedCap: 1300,
+  substeps: 6,
+  restitution: 0.72,
+  friction: 0.985
+};
+const ball = {
+  x: course.ball.x,
+  y: course.ball.y,
+  vx: 0,
+  vy: 0,
+  radius: course.ball.radius,
+  resting: true
+};
+let lastShotPosition = { x: course.ball.x, y: course.ball.y };
 
 function drawStar(x, y, radius, alpha) {
   context.save();
@@ -184,14 +200,14 @@ function drawCourse() {
 
   context.fillStyle = "#ffffff";
   context.beginPath();
-  context.arc(course.ball.x, course.ball.y, course.ball.radius, 0, Math.PI * 2);
+  context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
   context.fill();
   context.strokeStyle = "#7d5cff";
   context.lineWidth = 3;
   context.stroke();
   context.fillStyle = "#9d8aff";
   context.beginPath();
-  context.arc(course.ball.x - 4, course.ball.y - 4, 3, 0, Math.PI * 2);
+  context.arc(ball.x - 4, ball.y - 4, 3, 0, Math.PI * 2);
   context.fill();
 }
 
@@ -213,8 +229,105 @@ function drawResult() {
 }
 
 function update(delta) {
+  if (gameState === STATE.PLAY) {
+    const step = delta / 1000 / physics.substeps;
+    for (let substep = 0; substep < physics.substeps; substep += 1) {
+      ball.vy += (gravity === "DOWN" ? physics.gravity : -physics.gravity) * step;
+      const speed = Math.hypot(ball.vx, ball.vy);
+      if (speed > physics.speedCap) {
+        ball.vx = (ball.vx / speed) * physics.speedCap;
+        ball.vy = (ball.vy / speed) * physics.speedCap;
+      }
+      ball.x += ball.vx * step;
+      ball.y += ball.vy * step;
+      collideWithCourse();
+    }
+  }
   if (gameState === STATE.RESULT) {
     resultTimer += delta;
+  }
+
+  function pointInPolygon(x, y, points) {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+      const xi = points[i][0];
+      const yi = points[i][1];
+      const xj = points[j][0];
+      const yj = points[j][1];
+      const intersects = ((yi > y) !== (yj > y))
+        && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      if (intersects) inside = !inside;
+    }
+    return inside;
+  }
+
+  function closestPointOnSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+    return { x: ax + t * dx, y: ay + t * dy };
+  }
+
+  function resolvePolygonCollision(points) {
+    let closest = null;
+    let closestDistance = Infinity;
+    for (let i = 0; i < points.length; i += 1) {
+      const next = (i + 1) % points.length;
+      const point = closestPointOnSegment(ball.x, ball.y, points[i][0], points[i][1], points[next][0], points[next][1]);
+      const dx = ball.x - point.x;
+      const dy = ball.y - point.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = { x: point.x, y: point.y, dx, dy, distance };
+      }
+    }
+    if (!closest || closestDistance > ball.radius) return false;
+    const inside = pointInPolygon(ball.x, ball.y, points);
+    let nx;
+    let ny;
+    if (closestDistance > 0) {
+      nx = closest.dx / closestDistance;
+      ny = closest.dy / closestDistance;
+    } else {
+      const edgeX = points[1][0] - points[0][0];
+      const edgeY = points[1][1] - points[0][1];
+      nx = -edgeY;
+      ny = edgeX;
+      const normalLength = Math.hypot(nx, ny);
+      nx /= normalLength;
+      ny /= normalLength;
+    }
+    if (inside) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const penetration = ball.radius - closestDistance;
+    ball.x += nx * penetration;
+    ball.y += ny * penetration;
+    const normalVelocity = ball.vx * nx + ball.vy * ny;
+    if (normalVelocity < 0) {
+      ball.vx -= (1 + physics.restitution) * normalVelocity * nx;
+      ball.vy -= (1 + physics.restitution) * normalVelocity * ny;
+      const tangentX = -ny;
+      const tangentY = nx;
+      const tangentVelocity = ball.vx * tangentX + ball.vy * tangentY;
+      ball.vx -= tangentVelocity * tangentX * (1 - physics.friction);
+      ball.vy -= tangentVelocity * tangentY * (1 - physics.friction);
+    }
+    return true;
+  }
+
+  function collideWithCourse() {
+    const polygons = [course.floor, course.ceiling, course.leftWall, course.rightWall, course.bump];
+    polygons.forEach(resolvePolygonCollision);
+    ball.resting = Math.abs(ball.vy) < 8 && Math.abs(ball.vx) < 8
+      && (gravity === "DOWN" ? ball.y > 620 : ball.y < 100);
+    if (ball.resting) {
+      ball.vx *= 0.86;
+      ball.vy *= 0.86;
+    }
   }
 }
 
@@ -262,6 +375,12 @@ function enterLevel(index) {
   holeName.textContent = levels[index].name;
   gravity = "DOWN";
   gravityDirection.textContent = gravity;
+  ball.x = course.ball.x;
+  ball.y = course.ball.y;
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.resting = true;
+  lastShotPosition = { x: ball.x, y: ball.y };
   gameState = STATE.PLAY;
   accumulator = 0;
   drawCourse();
@@ -296,6 +415,45 @@ document.getElementById("restartButton").addEventListener("click", () => enterLe
 document.getElementById("flipButton").addEventListener("click", () => {
   gravity = gravity === "DOWN" ? "UP" : "DOWN";
   gravityDirection.textContent = gravity;
+});
+document.getElementById("gameCanvas").addEventListener("pointerdown", (event) => {
+  if (gameState !== STATE.PLAY || !ball.resting) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const pointerX = (event.clientX - rect.left) * scaleX;
+  const pointerY = (event.clientY - rect.top) * scaleY;
+  const distance = Math.hypot(pointerX - ball.x, pointerY - ball.y);
+  if (distance <= ball.radius + 18) {
+    canvas.dataset.dragging = "true";
+  }
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (canvas.dataset.dragging !== "true") return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const pointerX = (event.clientX - rect.left) * scaleX;
+  const pointerY = (event.clientY - rect.top) * scaleY;
+  const dx = ball.x - pointerX;
+  const dy = ball.y - pointerY;
+  const distance = Math.hypot(dx, dy);
+  const maxPull = 180;
+  const scale = distance > maxPull ? maxPull / distance : 1;
+  canvas.dataset.pullX = String(dx * scale);
+  canvas.dataset.pullY = String(dy * scale);
+});
+canvas.addEventListener("pointerup", () => {
+  if (canvas.dataset.dragging !== "true") return;
+  const pullX = Number(canvas.dataset.pullX || 0);
+  const pullY = Number(canvas.dataset.pullY || 0);
+  ball.vx = pullX * 7;
+  ball.vy = pullY * 7;
+  ball.resting = false;
+  lastShotPosition = { x: ball.x, y: ball.y };
+  delete canvas.dataset.dragging;
+  delete canvas.dataset.pullX;
+  delete canvas.dataset.pullY;
 });
 document.addEventListener("keydown", (event) => {
   if (event.code === "Space" && gameState === STATE.PLAY) {
