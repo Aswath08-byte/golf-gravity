@@ -40,6 +40,18 @@ const course = {
   rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
   bump: [[360, 650], [430, 610], [495, 650]]
 };
+const lookingUpCourse = {
+  name: "Looking Up",
+  par: 2,
+  ball: { x: 170, y: 640, radius: 10 },
+  cup: { x: 1110, y: 86, radius: 20 },
+  flag: { x: 1110, baseY: 86, height: 90 },
+  floor: [[0, 650], [1280, 650], [1280, 720], [0, 720]],
+  ceiling: [[0, 70], [1280, 70], [1280, 0], [0, 0]],
+  leftWall: [[0, 70], [28, 70], [28, 650], [0, 650]],
+  rightWall: [[1252, 70], [1280, 70], [1280, 650], [1252, 650]],
+  bump: []
+};
 
 const levels = [
   { name: "First Swing", unlocked: true },
@@ -50,6 +62,7 @@ const levels = [
 ];
 
 let currentLevel = 0;
+let activeCourse = course;
 let gravity = "DOWN";
 let gameState = STATE.MENU;
 let accumulator = 0;
@@ -63,6 +76,7 @@ let directionFlashTimer = 0;
 let elapsedSeconds = 0;
 let finalScoreValue = 0;
 let records = {};
+let unlockedLevels = 1;
 let shrinkTimer = 0;
 let isShrinking = false;
 let previousGravity = "DOWN";
@@ -204,26 +218,31 @@ function drawCourse() {
   });
   context.globalAlpha = 1;
 
-  drawPolygon(course.ceiling, "#31285f", "#7561bb");
-  drawPolygon(course.leftWall, "#31285f", "#7561bb");
-  drawPolygon(course.rightWall, "#31285f", "#7561bb");
-  drawPolygon(course.floor, "#31285f", "#7561bb");
-  drawPolygon(course.bump, "#4d3e85", "#9180db");
+  const courseColor = currentLevel === 1 ? "#4a2a75" : "#31285f";
+  const courseEdge = currentLevel === 1 ? "#9d65d1" : "#7561bb";
+  drawPolygon(activeCourse.ceiling, courseColor, courseEdge);
+  drawPolygon(activeCourse.leftWall, courseColor, courseEdge);
+  drawPolygon(activeCourse.rightWall, courseColor, courseEdge);
+  drawPolygon(activeCourse.floor, courseColor, courseEdge);
+  if (activeCourse.bump.length) drawPolygon(activeCourse.bump, "#4d3e85", "#9180db");
 
   context.fillStyle = "#090b20";
   context.beginPath();
-  context.ellipse(course.cup.x, course.cup.y, course.cup.radius + 4, 8, 0, 0, Math.PI * 2);
+  context.ellipse(activeCourse.cup.x, activeCourse.cup.y, activeCourse.cup.radius + 4, 8, 0, 0, Math.PI * 2);
   context.fill();
   context.strokeStyle = "#b7a6ff";
   context.lineWidth = 3;
   context.stroke();
 
   context.fillStyle = "#ff6f61";
-  context.fillRect(course.flag.x - 2, course.flag.baseY - course.flag.height, 4, course.flag.height);
+  const flagTop = currentLevel === 1
+    ? activeCourse.flag.baseY + activeCourse.flag.height
+    : activeCourse.flag.baseY - activeCourse.flag.height;
+  context.fillRect(activeCourse.flag.x - 2, currentLevel === 1 ? activeCourse.flag.baseY : flagTop, 4, activeCourse.flag.height);
   context.beginPath();
-  context.moveTo(course.flag.x + 2, course.flag.baseY - course.flag.height);
-  context.lineTo(course.flag.x + 58, course.flag.baseY - course.flag.height + 18);
-  context.lineTo(course.flag.x + 2, course.flag.baseY - course.flag.height + 36);
+  context.moveTo(activeCourse.flag.x + 2, flagTop);
+  context.lineTo(activeCourse.flag.x + 58, flagTop + (currentLevel === 1 ? -18 : 18));
+  context.lineTo(activeCourse.flag.x + 2, flagTop + (currentLevel === 1 ? -36 : 36));
   context.closePath();
   context.fill();
 
@@ -354,7 +373,7 @@ function drawDirectionFlash() {
 }
 
 function calculateLiveScore() {
-  const extraStrokes = Math.max(0, strokes - course.par);
+  const extraStrokes = Math.max(0, strokes - activeCourse.par);
   const fullSeconds = Math.floor(elapsedSeconds);
   return Math.max(100, 1000 - 120 * extraStrokes - 4 * fullSeconds);
 }
@@ -367,14 +386,14 @@ function formatTime(seconds) {
 
 function showResult() {
   finalScoreValue = calculateLiveScore();
-  const stars = strokes < course.par ? 3 : strokes === course.par ? 2 : 1;
-  const label = strokes < course.par - 1
+  const stars = strokes < activeCourse.par ? 3 : strokes === activeCourse.par ? 2 : 1;
+  const label = strokes < activeCourse.par - 1
     ? "Eagle"
-    : strokes < course.par
+    : strokes < activeCourse.par
       ? "Birdie"
-      : strokes === course.par
+      : strokes === activeCourse.par
         ? "Par"
-        : strokes === course.par + 1
+        : strokes === activeCourse.par + 1
           ? "Bogey"
           : "Double Bogey";
   const recordKey = String(currentLevel);
@@ -382,6 +401,11 @@ function showResult() {
   if (finalScoreValue > previousRecord) {
     records[recordKey] = finalScoreValue;
     localStorage.setItem("golfGravityRecords", JSON.stringify(records));
+  }
+  if (currentLevel === 0 && !levels[1].unlocked) {
+    levels[1].unlocked = true;
+    unlockedLevels = 2;
+    localStorage.setItem("golfGravityUnlockedLevels", String(unlockedLevels));
   }
   resultTitle.textContent = levels[currentLevel].name;
   resultLabel.textContent = label;
@@ -466,9 +490,9 @@ function update(delta) {
 
   function checkCup() {
     if (isShrinking || gameState !== STATE.PLAY) return;
-    const distance = Math.hypot(ball.x - course.cup.x, ball.y - course.cup.y);
+    const distance = Math.hypot(ball.x - activeCourse.cup.x, ball.y - activeCourse.cup.y);
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (distance < course.cup.radius && speed < 450) {
+    if (distance < activeCourse.cup.radius && speed < 450) {
       isShrinking = true;
       shrinkTimer = 0;
       ball.vx = 0;
@@ -558,7 +582,7 @@ function update(delta) {
   }
 
   function collideWithCourse() {
-    const polygons = [course.floor, course.ceiling, course.leftWall, course.rightWall, course.bump];
+    const polygons = [activeCourse.floor, activeCourse.ceiling, activeCourse.leftWall, activeCourse.rightWall, activeCourse.bump].filter((polygon) => polygon.length);
     polygons.forEach(resolvePolygonCollision);
     let bumpSurfaceY = null;
     if (ball.x >= 360 && ball.x <= 430) {
@@ -567,9 +591,9 @@ function update(delta) {
       bumpSurfaceY = 610 + 0.6153846 * (ball.x - 430);
     }
     const gravityFacingSurface = gravity === "DOWN"
-      ? ball.y + ball.radius >= course.floor[0][1] - 1
+      ? ball.y + ball.radius >= activeCourse.floor[0][1] - 1
         || (bumpSurfaceY !== null && Math.abs(ball.y + ball.radius - bumpSurfaceY) < 2)
-      : ball.y - ball.radius <= course.ceiling[0][1] + 1;
+      : ball.y - ball.radius <= activeCourse.ceiling[0][1] + 1;
     const lowSpeed = Math.hypot(ball.vx, ball.vy) < physics.restSpeedThreshold;
     if (gravityFacingSurface && lowSpeed) {
       restTimer += (FIXED_STEP / 1000) / physics.substeps;
@@ -628,21 +652,22 @@ function renderLevelGrid() {
 
 function enterLevel(index) {
   currentLevel = index;
+  activeCourse = index === 0 ? course : lookingUpCourse;
   titleScreen.hidden = true;
   levelSelect.hidden = true;
   gameHud.hidden = false;
   holeName.textContent = levels[index].name;
-  parCount.textContent = course.par;
+  parCount.textContent = activeCourse.par;
   strokeCount.textContent = "0";
-  firstShotTip.hidden = index === 0 ? false : true;
+  firstShotTip.hidden = index !== 0 && index !== 1;
   Array.from(completionRings.children).forEach((ring, ringIndex) => {
     ring.classList.toggle("active", ringIndex === index);
     ring.classList.toggle("complete", ringIndex < index);
   });
   gravity = "DOWN";
   gravityDirection.textContent = gravity;
-  ball.x = course.ball.x;
-  ball.y = course.ball.y;
+  ball.x = activeCourse.ball.x;
+  ball.y = activeCourse.ball.y;
   ball.vx = 0;
   ball.vy = 0;
   ball.resting = true;
@@ -659,6 +684,9 @@ function enterLevel(index) {
   restTimer = 0;
   previousGravity = gravity;
   gameState = STATE.PLAY;
+  firstShotTip.innerHTML = index === 1
+    ? "<strong>LOOKING UP</strong><span>Flip gravity to rise. The ceiling cup is on the right.</span>"
+    : "<strong>FIRST SHOT</strong><span>Drag backward from the resting ball, then release.</span>";
   resultScreen.hidden = true;
   accumulator = 0;
   drawCourse();
@@ -689,6 +717,10 @@ document.getElementById("closeLevelsButton").addEventListener("click", () => {
   levelSelect.hidden = true;
 });
 document.getElementById("hudHolesButton").addEventListener("click", openLevelSelect);
+document.getElementById("resultHolesButton").addEventListener("click", () => {
+  resultScreen.hidden = true;
+  openLevelSelect();
+});
 document.getElementById("restartButton").addEventListener("click", () => enterLevel(currentLevel));
 document.getElementById("retryButton").addEventListener("click", () => enterLevel(currentLevel));
 document.getElementById("nextButton").addEventListener("click", () => {
@@ -802,5 +834,9 @@ try {
   } else {
     throw error;
   }
+}
+unlockedLevels = Number(localStorage.getItem("golfGravityUnlockedLevels") || "1");
+for (let index = 1; index < unlockedLevels && index < levels.length; index += 1) {
+  levels[index].unlocked = true;
 }
 requestAnimationFrame(frame);
