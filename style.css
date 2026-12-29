@@ -713,6 +713,12 @@ h1 {
   font-size: 1.35em;
 }
 
+.mute-toggle {
+  top: 2.5%;
+  right: auto;
+  left: 2.5%;
+}
+
 .game-shell[data-theme="light"] .title-screen,
 .game-shell[data-theme="light"] .panel {
   color: #14102c;
@@ -802,6 +808,11 @@ h1 {
   .theme-toggle {
     top: 1.5%;
     right: 1.5%;
+  }
+
+  .mute-toggle {
+    top: 1.5%;
+    left: 1.5%;
   }
 }
 

@@ -11,7 +11,7 @@
 </head>
 <body>
   <main class="game-shell" aria-label="Golf Gravity game" data-theme="dark">
-    <canvas id="gameCanvas" width="1280" height="720" tabindex="0" role="application" aria-label="Golf Gravity game canvas. Use drag or touch to shoot, Space or right-click to flip gravity, R to restart, L for holes, M to mute, and Enter to start or continue." aria-describedby="canvasInstructions"></canvas>
+    <canvas id="gameCanvas" width="1280" height="720" tabindex="0" role="application" aria-label="Golf Gravity game canvas. Use drag or touch to shoot, Space or right-click to flip gravity, R to restart, L for holes, M for menu, and Enter to start or continue." aria-describedby="canvasInstructions"></canvas>
     <p id="canvasInstructions" hidden>Drag backward from the resting ball and release to shoot. Use Space, right-click, or Flip to reverse gravity.</p>
 
     <section class="title-screen" id="titleScreen" aria-labelledby="gameTitle">
@@ -145,6 +145,10 @@
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme">
       <span class="theme-icon" aria-hidden="true">◐</span>
       <span id="themeText">Light</span>
+    </button>
+    <button class="theme-toggle mute-toggle" id="muteButton" type="button" aria-label="Mute audio">
+      <span aria-hidden="true">♪</span>
+      <span id="muteText">Mute</span>
     </button>
   </main>
   <script src="script.js"></script>

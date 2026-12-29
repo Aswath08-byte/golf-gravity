@@ -35,6 +35,8 @@ const normalResultActions = document.getElementById("normalResultActions");
 const finalResultActions = document.getElementById("finalResultActions");
 const themeToggle = document.getElementById("themeToggle");
 const themeText = document.getElementById("themeText");
+const muteButton = document.getElementById("muteButton");
+const muteText = document.getElementById("muteText");
 const FIXED_STEP = 1000 / 60;
 let audioContext = null;
 let muted = false;
@@ -747,7 +749,7 @@ function showResult() {
   gameHud.hidden = true;
   gameState = STATE.RESULT;
   playSound("cup");
-  addParticles(course.cup.x, course.cup.y, "#ffcf55", 26);
+  addParticles(activeCourse.cup.x, activeCourse.cup.y, "#ffcf55", 26);
   addFloatingMessage(finalHole ? "GRAVITY RESTORED" : "HOLE COMPLETE", "#ffcf55");
 }
 
@@ -778,7 +780,7 @@ function drawResult() {
   context.fillText("HOLE COMPLETE", canvas.width / 2, 270);
   context.fillStyle = "#b9acff";
   context.font = "600 24px Orbitron, Arial, sans-serif";
-  context.fillText(`PAR ${course.par}`, canvas.width / 2, 330);
+  context.fillText(`PAR ${activeCourse.par}`, canvas.width / 2, 330);
   context.fillStyle = "#ffcf55";
   context.font = "700 52px Orbitron, Arial, sans-serif";
   context.fillText("★".repeat(resultStars), canvas.width / 2, 410);
@@ -1165,10 +1167,6 @@ document.getElementById("nextButton").addEventListener("click", () => {
 });
 document.getElementById("finalReplayButton").addEventListener("click", () => enterLevel(4));
 document.getElementById("finalMenuButton").addEventListener("click", returnToMenu);
-document.getElementById("resultHolesButton").addEventListener("click", () => {
-  resultScreen.hidden = true;
-  openLevelSelect();
-});
 document.getElementById("flipButton").addEventListener("click", () => {
   flipGravity();
 });
@@ -1284,7 +1282,6 @@ canvas.addEventListener("pointerup", () => {
   }
 
   restTimer = 0;
-  restTimer = 0;
   delete canvas.dataset.dragging;
   delete canvas.dataset.pullX;
   delete canvas.dataset.pullY;
@@ -1303,26 +1300,17 @@ function cancelAim() {
   aimPoint = null;
 }
 document.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && gameState === STATE.PLAY) {
-    event.preventDefault();
-    flipGravity();
-  }
-});
-document.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   const key = event.key.toLowerCase();
   const isGameplayKey = ["r", "l", "m", "enter", " "].includes(key);
   if (isGameplayKey) event.preventDefault();
-  if (key === "m" && !event.repeat) {
-    muted = !muted;
-    saveLocal("golfGravityMuted", muted);
-    ensureAudio();
-  }
   if (levelSelect.hidden === false && key === "enter") return;
   if (key === "r" && gameState === STATE.PLAY && !restartButton.disabled) {
     enterLevel(currentLevel);
   } else if (key === "l" && gameState === STATE.PLAY && !hudHolesButton.disabled) {
     openLevelSelect();
+  } else if (key === "m" && (gameState === STATE.PLAY || gameState === STATE.RESULT)) {
+    returnToMenu();
   } else if (key === "enter" && gameState === STATE.MENU) {
     enterLevel(0);
   } else if (key === "enter" && gameState === STATE.RESULT) {
@@ -1361,6 +1349,13 @@ function flipGravity() {
 themeToggle.addEventListener("click", () => {
   setTheme(gameShell.dataset.theme === "dark" ? "light" : "dark");
 });
+muteButton.addEventListener("click", () => {
+  muted = !muted;
+  saveLocal("golfGravityMuted", muted);
+  muteText.textContent = muted ? "Unmute" : "Mute";
+  muteButton.setAttribute("aria-label", muted ? "Unmute audio" : "Mute audio");
+  ensureAudio();
+});
 document.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   if (levelSelect.hidden) return;
@@ -1381,6 +1376,8 @@ document.addEventListener("keydown", (event) => {
 
 setTheme("dark");
 muted = loadLocal("golfGravityMuted", false);
+muteText.textContent = muted ? "Unmute" : "Mute";
+muteButton.setAttribute("aria-label", muted ? "Unmute audio" : "Mute audio");
 const stormRouteTest = testStormRoute();
 if (!stormRouteTest.solvable) {
   throw new Error("Gravity Storm route test failed");
