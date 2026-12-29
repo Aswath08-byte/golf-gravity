@@ -11,7 +11,7 @@
 </head>
 <body>
   <main class="game-shell" aria-label="Golf Gravity game" data-theme="dark">
-    <canvas id="gameCanvas" width="1280" height="720" aria-label="Golf Gravity canvas"></canvas>
+    <canvas id="gameCanvas" width="1280" height="720" tabindex="0" aria-label="Golf Gravity canvas"></canvas>
 
     <section class="title-screen" id="titleScreen" aria-labelledby="gameTitle">
       <div class="station-mark" aria-hidden="true">
@@ -107,9 +107,9 @@
         <div class="storm-track"><i id="stormMeterFill"></i></div>
       </div>
       <div class="hud-actions">
-        <button class="icon-button" id="restartButton" type="button" aria-label="Restart hole">Restart</button>
+        <button class="icon-button" id="restartButton" type="button" aria-label="Restart hole" title="Restart (R)">Restart</button>
         <button class="icon-button gravity-button" id="flipButton" type="button" aria-label="Flip gravity">Flip</button>
-        <button class="icon-button" id="hudHolesButton" type="button" aria-label="Open holes">Holes</button>
+        <button class="icon-button" id="hudHolesButton" type="button" aria-label="Open holes" title="Holes (L)">Holes</button>
       </div>
     </section>
 

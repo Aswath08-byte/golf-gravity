@@ -8,6 +8,9 @@ const levelSelect = document.getElementById("levelSelect");
 const howToPlay = document.getElementById("howToPlay");
 const levelGrid = document.getElementById("levelGrid");
 const gameHud = document.getElementById("gameHud");
+const restartButton = document.getElementById("restartButton");
+const flipButton = document.getElementById("flipButton");
+const hudHolesButton = document.getElementById("hudHolesButton");
 const holeName = document.getElementById("holeName");
 const gravityDirection = document.getElementById("gravityDirection");
 const strokeCount = document.getElementById("strokeCount");
@@ -835,6 +838,9 @@ function enterLevel(index) {
   titleScreen.hidden = true;
   levelSelect.hidden = true;
   gameHud.hidden = false;
+  restartButton.disabled = false;
+  flipButton.disabled = false;
+  hudHolesButton.disabled = false;
   holeName.textContent = levels[index].name;
   parCount.textContent = activeCourse.par;
   strokeCount.textContent = "0";
@@ -883,12 +889,16 @@ function enterLevel(index) {
   resultScreen.hidden = true;
   accumulator = 0;
   drawCourse();
+  canvas.focus({ preventScroll: true });
 }
 
 function openLevelSelect() {
   selectedLevelIndex = Math.max(0, levels.findIndex((level) => level.unlocked));
   renderLevelGrid();
   levelSelect.hidden = false;
+  restartButton.disabled = true;
+  flipButton.disabled = true;
+  hudHolesButton.disabled = true;
   requestAnimationFrame(() => levelGrid.children[selectedLevelIndex]?.focus());
 }
 
@@ -910,6 +920,15 @@ document.getElementById("closeHowButton").addEventListener("click", () => {
 });
 document.getElementById("closeLevelsButton").addEventListener("click", () => {
   levelSelect.hidden = true;
+  if (gameState === STATE.PLAY) {
+    restartButton.disabled = false;
+    flipButton.disabled = false;
+    hudHolesButton.disabled = false;
+  } else if (gameState === STATE.RESULT) {
+    resultScreen.hidden = false;
+    gameHud.hidden = true;
+  }
+  canvas.focus({ preventScroll: true });
 });
 document.getElementById("hudHolesButton").addEventListener("click", openLevelSelect);
 document.getElementById("resultHolesButton").addEventListener("click", () => {
@@ -1063,6 +1082,35 @@ document.addEventListener("keydown", (event) => {
     flipGravity();
   }
 });
+document.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  const key = event.key.toLowerCase();
+  const isGameplayKey = ["r", "l", "m", "enter", " "].includes(key);
+  if (isGameplayKey) event.preventDefault();
+  if (levelSelect.hidden === false && key === "enter") return;
+  if (key === "r" && gameState === STATE.PLAY && !restartButton.disabled) {
+    enterLevel(currentLevel);
+  } else if (key === "l" && gameState === STATE.PLAY && !hudHolesButton.disabled) {
+    openLevelSelect();
+  } else if (key === "m" && (gameState === STATE.PLAY || gameState === STATE.RESULT)) {
+    gameState = STATE.MENU;
+    titleScreen.hidden = false;
+    gameHud.hidden = true;
+    resultScreen.hidden = true;
+    levelSelect.hidden = true;
+    drawTitleScreen();
+  } else if (key === "enter" && gameState === STATE.MENU) {
+    enterLevel(0);
+  } else if (key === "enter" && gameState === STATE.RESULT) {
+    const nextLevel = currentLevel === levels.length - 1 ? 0 : currentLevel + 1;
+    enterLevel(nextLevel);
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.repeat || event.code !== "Space" || gameState !== STATE.PLAY) return;
+  event.preventDefault();
+  flipGravity();
+});
 canvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   if (gameState === STATE.PLAY) {
@@ -1084,6 +1132,7 @@ themeToggle.addEventListener("click", () => {
   setTheme(gameShell.dataset.theme === "dark" ? "light" : "dark");
 });
 document.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
   if (levelSelect.hidden) return;
   if (/^[1-5]$/.test(event.key)) {
     event.preventDefault();
