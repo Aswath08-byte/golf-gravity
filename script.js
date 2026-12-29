@@ -44,6 +44,8 @@ let resultTimer = 0;
 let resultStars = 0;
 let restTimer = 0;
 let strokes = 0;
+let flips = 0;
+let directionFlashTimer = 0;
 let aimPoint = null;
 const trail = [];
 const physics = {
@@ -315,6 +317,16 @@ function drawReadyArrow() {
   context.restore();
 }
 
+function drawDirectionFlash() {
+  if (directionFlashTimer <= 0) return;
+  const alpha = Math.min(0.38, directionFlashTimer / 280 * 0.38);
+  context.save();
+  context.globalAlpha = alpha;
+  context.fillStyle = gravity === "DOWN" ? "#65a9db" : "#b9acff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.restore();
+}
+
 function drawResult() {
   context.save();
   context.fillStyle = "rgba(4, 6, 20, 0.88)";
@@ -351,6 +363,9 @@ function update(delta) {
   }
   if (gameState === STATE.RESULT) {
     resultTimer += delta;
+  }
+  if (directionFlashTimer > 0) {
+    directionFlashTimer -= delta;
   }
 
   function pointInPolygon(x, y, points) {
@@ -466,6 +481,7 @@ function render() {
     drawTrajectoryPreview();
     drawAimingFeedback();
     drawReadyArrow();
+    drawDirectionFlash();
   } else if (gameState === STATE.RESULT) {
     drawCourse();
     drawResult();
@@ -514,6 +530,8 @@ function enterLevel(index) {
   aimPoint = null;
   trail.length = 0;
   strokes = 0;
+  flips = 0;
+  directionFlashTimer = 0;
   restTimer = 0;
   gameState = STATE.PLAY;
   accumulator = 0;
@@ -547,8 +565,7 @@ document.getElementById("closeLevelsButton").addEventListener("click", () => {
 document.getElementById("hudHolesButton").addEventListener("click", openLevelSelect);
 document.getElementById("restartButton").addEventListener("click", () => enterLevel(currentLevel));
 document.getElementById("flipButton").addEventListener("click", () => {
-  gravity = gravity === "DOWN" ? "UP" : "DOWN";
-  gravityDirection.textContent = gravity;
+  flipGravity();
 });
 document.getElementById("gameCanvas").addEventListener("pointerdown", (event) => {
   if (gameState !== STATE.PLAY || !ball.resting) return;
@@ -614,17 +631,25 @@ function cancelAim() {
 document.addEventListener("keydown", (event) => {
   if (event.code === "Space" && gameState === STATE.PLAY) {
     event.preventDefault();
-    gravity = gravity === "DOWN" ? "UP" : "DOWN";
-    gravityDirection.textContent = gravity;
+    flipGravity();
   }
 });
 canvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   if (gameState === STATE.PLAY) {
-    gravity = gravity === "DOWN" ? "UP" : "DOWN";
-    gravityDirection.textContent = gravity;
+    flipGravity();
   }
 });
+function flipGravity() {
+  if (gameState !== STATE.PLAY) return;
+  gravity = gravity === "DOWN" ? "UP" : "DOWN";
+  gravityDirection.textContent = gravity;
+  gravityDirection.style.color = gravity === "DOWN" ? "#65a9db" : "#b9acff";
+  directionFlashTimer = 280;
+  flips += 1;
+  restTimer = 0;
+  ball.resting = false;
+}
 themeToggle.addEventListener("click", () => {
   setTheme(gameShell.dataset.theme === "dark" ? "light" : "dark");
 });
